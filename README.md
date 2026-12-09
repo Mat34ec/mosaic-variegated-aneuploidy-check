@@ -1,13 +1,25 @@
-# Mosaic aneuploidy check
+# Mosaic variegated aneuploidy check
 
-[![validate](https://github.com/Mat34ec/mosaic-aneuploidy-check/actions/workflows/validate.yml/badge.svg)](https://github.com/Mat34ec/mosaic-aneuploidy-check/actions/workflows/validate.yml)
+[![validate](https://github.com/Mat34ec/mosaic-variegated-aneuploidy-check/actions/workflows/validate.yml/badge.svg)](https://github.com/Mat34ec/mosaic-variegated-aneuploidy-check/actions/workflows/validate.yml)
 
-**Is the extra depth on that chromosome a real mosaic gain, or reads mismapped from a paralogue?**
-This tool answers it from one single-sample VCF, with the allele-balance symmetry test from the
-preprint. No matched normal. No reference panel.
+Two checks for a suspected case of **mosaic variegated aneuploidy (MVA)**, run on the
+whole-genome VCF you already have:
 
-Depth can't tell the two apart. Both lift it by the same amount. The direction of the
-allele-balance shift can:
+1. **Mosaic aneuploidy or mismapping?** The allele-balance symmetry test reads every chromosome
+   and tells a real mosaic gain or loss from reads mismapped from a paralogue.
+2. **Two hits in a known MVA gene?** A 12-gene panel led by *BUB1B*, *CEP57* and *TRIP13*,
+   analysed exhaustively under both recessive models.
+
+One single-sample VCF. No matched normal, no parents, no reference panel. For research, not for
+diagnosis.
+
+## Why MVA needs this
+
+MVA is defined by mosaic chromosome gains and losses, so a copy-number signal is exactly what a
+team hopes to find in an MVA genome. It is also the easiest signal to fake. Reads mismapped from
+a paralogue raise depth just like a real gain, and depth alone cannot tell them apart.
+
+The direction of the allele-balance shift can:
 
 - A real gain or loss widens **both** tails of the heterozygous allele-balance
   (B-allele frequency) distribution.
@@ -20,8 +32,8 @@ hi/lo = P(AB > 0.60) / P(AB < 0.40)      near 1: real change      well below 1: 
 ## 1. Check that it works (about a second, no data)
 
 ```bash
-git clone https://github.com/Mat34ec/mosaic-aneuploidy-check
-cd mosaic-aneuploidy-check
+git clone https://github.com/Mat34ec/mosaic-variegated-aneuploidy-check
+cd mosaic-variegated-aneuploidy-check
 pip install -r requirements.txt
 python validate.py
 ```
@@ -29,7 +41,7 @@ python validate.py
 The last lines should say `all 7 checks passed`. Runs on Linux or macOS with Python 3.11 or
 newer. On Windows, use WSL: pysam, which reads the VCF, does not install on native Windows.
 
-## 2. Run it on your VCF
+## 2. Check for mosaic aneuploidy
 
 ```bash
 python scripts/aneu.py --vcf sample.vcf.gz
@@ -57,7 +69,7 @@ GAIN and MAP have the same depth. They are 49-fold apart on hi/lo.
 | flag | what it means | next step |
 |---|---|---|
 | `-` | tails at the sample's own baseline | nothing to do |
-| `both tails up, depth up: gain?` | allele balance and depth agree on an extra copy | check the 10 Mb bins in `aneu_parts.json`, then confirm with another assay |
+| `both tails up, depth up: gain?` | allele balance and depth agree on an extra copy | check the 10 Mb bins in `aneu_parts.json`, then confirm with a karyotype or FISH |
 | `both tails up, depth down: loss?` | they agree on a missing copy | same |
 | `both tails up, depth flat: LOH?` | copy-neutral loss of heterozygosity | run the second check below |
 | `low tail only: mismapping?` | reference reads piling in from a paralogue | don't call aneuploidy here from depth |
@@ -71,7 +83,14 @@ These are the thresholds the benchmark asserts. Flags tell you where to look, no
 Any single-copy chromosome in your sample, such as chrX in an XY sample, is a free positive
 control: its depth ratio should sit near 0.50.
 
-## Second check: subclonal LOH
+**What to expect in MVA.** In MVA, different cells carry different chromosome errors, often each
+in a minority of cells. A test on bulk DNA sees a chromosome only when enough cells share the same
+error to split its allele-balance peak. In the benchmark, a gain in 30% of cells at 44x is clear;
+much lower fractions merge into the central peak. So a clean table does not rule MVA out, and a
+karyotype or FISH on cells stays the reference test. What the table does reliably is stop
+mismapping from passing as aneuploidy, and show clones big enough to see.
+
+### Second check: subclonal LOH
 
 ```bash
 python scripts/loh_scan.py --vcf sample.vcf.gz
@@ -81,16 +100,15 @@ For each 10 Mb bin it computes E[z²] of the allele-count z-score, split by the 
 Clean heterozygous sites give 1 on both sides. Both sides up: copy-number change or LOH.
 Only z < 0 up: mismapping. Per-bin values go to `loh_bins.json`.
 
-## What the benchmark does
+## 4. Check the known MVA genes
 
-`validate.py` builds a synthetic VCF with four contigs of known composition and runs the
-unmodified analysis code on it. GAIN and MAP get the same depth lift on purpose. Seven
-assertions run, and two of them fail if the test is secretly just reading depth. Expected
-output: `results/discriminator_validation.txt`.
+Twelve genes in three tiers, each analysed exhaustively instead of filtered:
 
-## Optional: the 12-gene panel lane from the preprint
-
-The preprint pairs the test with a 12-gene panel analysed exhaustively instead of filtered.
+| tier | genes | meaning |
+|---|---|---|
+| 1 | *BUB1B*, *CEP57*, *TRIP13*, *CENATAC*, *SLF2*, *SMC5*, *MAD1L1* | established MVA genes |
+| 2 | *MAD2L1BP*, *BUB1*, *CEP192* | reported, weaker support |
+| 3 | *TRIM37*, *BUB3* | mechanistically plausible |
 
 ```bash
 python validate.py --panel      # builds the panel BED live from Ensembl, with provenance
@@ -100,10 +118,18 @@ bcftools query -R mva_panel.GRCh38.chr.bed \
 python scripts/annotate_and_triage.py --input panel_variants.tsv
 ```
 
-Population frequency comes from gnomAD through Ensembl VEP, never from `INFO/AF`, which in GATK
-VCFs is a per-sample allele fraction. Variants absent from gnomAD count as frequency 0. Both
-homozygous and compound heterozygous models are scored. The PGT and PID fields are GATK's; edit the
-query for other callers. Needs network access for Ensembl REST.
+Population frequency comes from gnomAD through Ensembl VEP, never from `INFO/AF`. In GATK VCFs
+that field is a per-sample allele fraction, and filtering on it can delete the causal alleles.
+Variants absent from gnomAD count as frequency 0. Both homozygous and compound heterozygous models
+are scored. The PGT and PID fields are GATK's; edit the query for other callers. Needs bcftools
+and network access to Ensembl REST.
+
+## What the benchmark does
+
+`validate.py` builds a synthetic VCF with four contigs of known composition and runs the
+unmodified analysis code on it. GAIN and MAP get the same depth lift on purpose. Seven
+assertions run, and two of them fail if the test is secretly just reading depth. Expected
+output: `results/discriminator_validation.txt`.
 
 ## Figures
 
@@ -117,8 +143,13 @@ python figures/fig2.py tests/synthetic.vcf.gz fig2  # benchmark (run validate.py
 
 - The benchmark is synthetic. It does not model GC bias, reference bias, or two mechanisms in one bin.
 - The flag thresholds come from that benchmark. Check them against your own data.
-- The test weakens at low mosaic fractions, where the two modes merge into the central peak.
-- Validation on samples with orthogonally confirmed mosaic aneuploidy is the next step.
+- Low mosaic fractions merge into the central peak (see What to expect in MVA).
+- The next step is validation on MVA genomes with a matching karyotype. If you run it on one,
+  I would like to hear how it did.
+
+## Questions and feedback
+
+Open an issue for questions, bugs or results. Please never post patient data in an issue.
 
 ## Where this comes from
 

@@ -1,19 +1,23 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite the preprint below."
-title: "Mosaic aneuploidy check: the allele-balance symmetry test, mosaic aneuploidy versus mismapping from one VCF"
+title: "Mosaic variegated aneuploidy check: allele-balance symmetry test and MVA gene panel for single-sample whole-genome sequencing"
 authors:
   - family-names: Cueva
     given-names: Mateo
     # orcid: "https://orcid.org/XXXX-XXXX-XXXX-XXXX"   # TODO: add once known
 license: CC-BY-4.0
-repository-code: "https://github.com/Mat34ec/mosaic-aneuploidy-check"
+repository-code: "https://github.com/Mat34ec/mosaic-variegated-aneuploidy-check"
 keywords:
+  - mosaic variegated aneuploidy
+  - rare disease
   - mosaic aneuploidy
   - allele balance
   - B-allele frequency
   - whole-genome sequencing
   - mismapping
-  - mosaic variegated aneuploidy
+  - BUB1B
+  - CEP57
+  - TRIP13
 references:
   - type: software
     title: "MVA Hackathon 2026 submission"
