@@ -31,7 +31,7 @@ references:
     notes: "The original hackathon code. This repository is its cleaned, minimal release."
 preferred-citation:
   type: article
-  title: "Mosaic variegated aneuploidy in single-sample whole-genome sequencing: a workflow built so that failure shows"
+  title: "Finding the genetic cause of mosaic variegated aneuploidy in a single whole genome"
   authors:
     - family-names: Cueva
       given-names: Mateo

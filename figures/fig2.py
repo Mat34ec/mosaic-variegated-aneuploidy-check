@@ -1,45 +1,120 @@
-import sys, pysam, numpy as np, matplotlib
-matplotlib.use("Agg"); import matplotlib.pyplot as plt
+"""Figure 2: allele balance separates a mosaic gain from mismapping.
+
+    python figures/fig2.py tests/synthetic.vcf.gz fig2      # run validate.py first
+
+Reads the synthetic benchmark VCF and writes fig2.png and fig2.pdf.
+"""
+import sys
+
+import matplotlib
+import numpy as np
+import pysam
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+INK, GREY, LIGHT = "#222222", "#8a8a8a", "#d4d4d4"
+BLUE, ORANGE, TAIL = "#1f5fa8", "#c8501e", "#f1f1f1"
+MM = 1 / 25.4
+
+plt.rcParams.update({
+    "font.family": "sans-serif",
+    "font.sans-serif": ["Arial", "Liberation Sans", "Helvetica", "DejaVu Sans"],
+    "font.size": 7, "axes.labelsize": 7, "xtick.labelsize": 6.5, "ytick.labelsize": 6.5,
+    "axes.linewidth": 0.6, "xtick.major.width": 0.6, "ytick.major.width": 0.6,
+    "xtick.major.size": 2.5, "ytick.major.size": 2.5,
+    "axes.edgecolor": INK, "axes.labelcolor": INK, "xtick.color": INK, "ytick.color": INK,
+    "axes.spines.top": False, "axes.spines.right": False,
+    "pdf.fonttype": 42, "svg.fonttype": "none",
+})
+
 vcf, out = sys.argv[1], sys.argv[2]
-names = {"chrNORM":"Clean diploid","chrHEMI":"Hemizygous","chrGAIN":"Mosaic gain, f = 0.30","chrMAP":"Paralogous mismapping"}
+CONTIGS = ["chrNORM", "chrGAIN", "chrMAP", "chrHEMI"]
 data = {}
-for c in names:
-    ab=[]; dp=[]
+for c in CONTIGS:
+    ab, dp = [], []
     for r in pysam.VariantFile(vcf).fetch(c):
-        s=r.samples[0]; a=s["AD"]; d=sum(a); dp.append(d)
-        if len(set(s["GT"]))>1: ab.append(a[1]/d)
-    data[c]=(np.array(ab), np.median(dp))
-base=data["chrNORM"][1]
-INK="#1f2328"; MUTED="#6e7781"; BAR="#3b6fb6"; TAIL="#e8eef7"
-plt.rcParams.update({"font.family":"DejaVu Sans","font.size":9,"axes.edgecolor":MUTED,"axes.labelcolor":INK,"xtick.color":MUTED,"ytick.color":MUTED})
-fig = plt.figure(figsize=(7.6,5.0))
-gs = fig.add_gridspec(2,3,width_ratios=[1,1,0.85],wspace=0.45,hspace=0.55)
-bins=np.linspace(0,1,41)
-for i,c in enumerate(names):
-    ax=fig.add_subplot(gs[i//2,i%2]); ab,d=data[c]
-    ax.axvspan(0,0.40,color=TAIL,zorder=0); ax.axvspan(0.60,1,color=TAIL,zorder=0)
-    w=np.ones_like(ab)/len(ab)
-    ax.hist(ab,bins=bins,weights=w,color=BAR,edgecolor="white",linewidth=0.6)
-    lo=(ab<0.40).mean(); hi=(ab>0.60).mean()
-    ax.set_title(f"{names[c]}\ndepth ratio {d/base:.3f} · hi/lo {hi/lo:.2f}",fontsize=8.5,color=INK,loc="left")
-    ax.set_xlim(0.15,0.85); ax.set_ylim(0,0.27)
-    for s in ("top","right"): ax.spines[s].set_visible(False)
-    if i%2==0: ax.set_ylabel("Fraction of het sites")
-    if i//2==1: ax.set_xlabel("Allele balance")
-ax=fig.add_subplot(gs[:,2])
-order=list(names); vals=[]
-for c in order:
-    ab=data[c][0]; vals.append((ab>0.60).mean()/(ab<0.40).mean())
-y=np.arange(len(order))[::-1]
-ax.barh(y,vals,color=BAR,height=0.45)
-ax.axvline(1,color=MUTED,lw=0.8,ls="--")
-ax.set_yticks([])
-for yy,v,c in zip(y,vals,order):
-    ax.text(0,yy+0.38,names[c],fontsize=8,color=INK,va="bottom")
-    ax.text(v+0.03,yy,f"{v:.2f}",va="center",fontsize=8,color=INK)
-ax.spines["left"].set_color(MUTED)
-ax.set_xlim(0,1.35); ax.set_ylim(-0.5,3.95); ax.set_xlabel("hi/lo tail ratio")
-ax.set_title("Symmetry statistic\nP(AB>0.60) / P(AB<0.40)",fontsize=8.5,color=INK,loc="left",pad=10)
-for s in ("top","right"): ax.spines[s].set_visible(False)
-fig.text(0.01,0.005,"Synthetic data (tests/make_synthetic_vcf.py, seed 20261024), 4,000 sites per contig. Shaded: tails outside 0.40–0.60. Bottom row: identical depth lift.",fontsize=7,color=MUTED)
-fig.savefig(out+".png",dpi=300,bbox_inches="tight"); fig.savefig(out+".pdf",bbox_inches="tight")
+        s = r.samples[0]
+        a = s["AD"]
+        d = sum(a)
+        dp.append(d)
+        if len(set(s["GT"])) > 1:
+            ab.append(a[1] / d)
+    data[c] = (np.array(ab), float(np.median(dp)))
+base = data["chrNORM"][1]
+
+
+def tails(c):
+    ab = data[c][0]
+    return (ab < 0.40).mean(), (ab > 0.60).mean()
+
+
+fig = plt.figure(figsize=(180 * MM, 56 * MM))
+gs = fig.add_gridspec(1, 3, width_ratios=[1, 1, 1.05], wspace=0.42,
+                      left=0.065, right=0.985, bottom=0.2, top=0.86)
+bins = np.arange(0.15, 0.8501, 0.025)
+
+
+def hist_panel(ax, contig, colour, label):
+    ax.axvspan(0.15, 0.40, color=TAIL, zorder=0, lw=0)
+    ax.axvspan(0.60, 0.85, color=TAIL, zorder=0, lw=0)
+    ref = data["chrNORM"][0]
+    ax.hist(ref, bins=bins, weights=np.ones_like(ref) / len(ref),
+            color=LIGHT, edgecolor="none", zorder=1)
+    ab = data[contig][0]
+    ax.hist(ab, bins=bins, weights=np.ones_like(ab) / len(ab),
+            histtype="step", color=colour, lw=1.1, zorder=2)
+    ax.set_xlim(0.15, 0.85)
+    ax.set_ylim(0, 0.17)
+    ax.set_xticks([0.2, 0.4, 0.5, 0.6, 0.8])
+    ax.set_xticklabels(["0.2", "0.4", "0.5", "0.6", "0.8"])
+    ax.set_yticks([0, 0.05, 0.10, 0.15])
+    ax.set_xlabel("Allele balance")
+    lo_n, hi_n = tails("chrNORM")
+    lo, hi = tails(contig)
+    for x, v, vn, ha in ((0.165, lo, lo_n, "left"), (0.835, hi, hi_n, "right")):
+        ax.text(x, 0.158, f"{v:.3f}", color=colour, ha=ha, va="top", fontsize=6.5)
+        ax.text(x, 0.143, f"{vn:.3f}", color=GREY, ha=ha, va="top", fontsize=6.5)
+    ax.text(0.5, 0.176, label, color=colour, ha="center", va="bottom", fontsize=7)
+
+
+ax_a = fig.add_subplot(gs[0, 0])
+hist_panel(ax_a, "chrGAIN", BLUE, "Mosaic trisomy, f = 0.30")
+ax_a.set_ylabel("Share of heterozygous sites")
+ax_b = fig.add_subplot(gs[0, 1], sharey=ax_a)
+hist_panel(ax_b, "chrMAP", ORANGE, "Paralogous mismapping")
+
+ax_c = fig.add_subplot(gs[0, 2])
+style = {"chrNORM": (GREY, "Diploid"), "chrGAIN": (BLUE, "Mosaic trisomy"),
+         "chrMAP": (ORANGE, "Mismapping"), "chrHEMI": (INK, "Hemizygous")}
+ax_c.axhline(1.0, color=GREY, lw=0.6, ls=(0, (3, 2)), zorder=0)
+xg = data["chrGAIN"][1] / base
+ax_c.plot([xg, xg], [0.12, 0.86], color=LIGHT, lw=0.8, zorder=0)
+ax_c.text(xg - 0.015, 0.49, "same depth", color=GREY, fontsize=6, rotation=90,
+          ha="right", va="center")
+offsets = {"chrNORM": (-0.025, 0.03, "right", "bottom"),
+           "chrGAIN": (0.035, -0.03, "left", "top"),
+           "chrMAP": (0.035, 0.0, "left", "bottom"),
+           "chrHEMI": (0.045, -0.1, "center", "top")}
+for c in CONTIGS:
+    lo, hi = tails(c)
+    x, y = data[c][1] / base, hi / lo
+    col, name = style[c]
+    ax_c.scatter([x], [y], s=16, color=col, zorder=3, edgecolor="white", linewidth=0.4,
+                 clip_on=False)
+    dx, dy, ha, va = offsets[c]
+    ax_c.text(x + dx, y + dy, f"{name}\n{x:.3f}, {y:.2f}", color=col, fontsize=6,
+              ha=ha, va=va, linespacing=1.15)
+ax_c.set_xlim(0.4, 1.5)
+ax_c.set_ylim(0, 1.3)
+ax_c.set_xticks([0.5, 0.75, 1.0, 1.25])
+ax_c.set_yticks([0, 0.5, 1.0])
+ax_c.set_xlabel("Depth ratio")
+ax_c.set_ylabel("Tail ratio, hi/lo")
+
+for ax, letter in ((ax_a, "a"), (ax_b, "b"), (ax_c, "c")):
+    ax.text(-0.2 if ax is not ax_b else -0.12, 1.13, letter, transform=ax.transAxes,
+            fontsize=8, fontweight="bold", va="bottom", ha="left", color=INK)
+
+fig.savefig(out + ".png", dpi=600)
+fig.savefig(out + ".pdf")

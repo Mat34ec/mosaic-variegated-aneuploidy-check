@@ -107,9 +107,9 @@ Twelve genes in three tiers, each analysed exhaustively instead of filtered:
 
 | tier | genes | meaning |
 |---|---|---|
-| 1 | *BUB1B*, *CEP57*, *TRIP13*, *CENATAC*, *SLF2*, *SMC5*, *MAD1L1* | established MVA genes |
-| 2 | *MAD2L1BP*, *BUB1*, *CEP192* | reported, weaker support |
-| 3 | *TRIM37*, *BUB3* | mechanistically plausible |
+| 1 | *BUB1B*, *CEP57*, *TRIP13*, *CENATAC*, *SLF2*, *SMC5*, *MAD1L1* | established cause of MVA or a closely related aneuploidy syndrome |
+| 2 | *MAD2L1BP*, *BUB1*, *CEP192* | reported in one or a few families |
+| 3 | *TRIM37*, *BUB3* | indirect or very recent evidence |
 
 ```bash
 python validate.py --panel      # builds the panel BED live from Ensembl, with provenance
@@ -170,8 +170,9 @@ variant from its table, or leaves an allele it did not rank unnamed. Expected ou
 
 ```bash
 pip install matplotlib
-python figures/fig1.py fig1                         # method overview
-python figures/fig2.py tests/synthetic.vcf.gz fig2  # benchmark (run validate.py first)
+python figures/fig1.py fig1                         # the workflow
+python figures/fig2.py tests/synthetic.vcf.gz fig2  # synthetic benchmark (run validate.py first)
+python figures/fig3.py fig3                         # filter check (run benchmarks/filter_check.py first)
 ```
 
 ## Limits
