@@ -29,7 +29,7 @@ references:
     notes: "The original hackathon code. This repository is its cleaned, minimal release."
 preferred-citation:
   type: article
-  title: "Allele-balance symmetry separates mosaic aneuploidy from mismapping in single-sample whole-genome sequencing: an open, testable method applied to mosaic variegated aneuploidy"
+  title: "Allele-balance symmetry for mosaic variegated aneuploidy: separating true mosaic aneuploidy from mismapping in single-sample whole-genome sequencing"
   authors:
     - family-names: Cueva
       given-names: Mateo
