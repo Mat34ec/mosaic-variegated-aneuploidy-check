@@ -1,0 +1,12 @@
+*.vcf
+*.vcf.gz
+*.vcf.gz.tbi
+*.bcf
+*.bam
+*.cram
+*.json
+*.tsv
+*.bed
+__pycache__/
+*.png
+*.pdf

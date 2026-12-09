@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the preprint below."
+title: "Mosaic aneuploidy check: the allele-balance symmetry test, mosaic aneuploidy versus mismapping from one VCF"
+authors:
+  - family-names: Cueva
+    given-names: Mateo
+    # orcid: "https://orcid.org/XXXX-XXXX-XXXX-XXXX"   # TODO: add once known
+license: CC-BY-4.0
+repository-code: "https://github.com/Mat34ec/mosaic-aneuploidy-check"
+keywords:
+  - mosaic aneuploidy
+  - allele balance
+  - B-allele frequency
+  - whole-genome sequencing
+  - mismapping
+  - mosaic variegated aneuploidy
+references:
+  - type: software
+    title: "MVA Hackathon 2026 submission"
+    authors:
+      - family-names: Cueva
+        given-names: Mateo
+    repository-code: "https://github.com/Mat34ec/mva-hackathon-2026"
+    year: 2026
+    notes: "The original hackathon code. This repository is its cleaned, minimal release."
+preferred-citation:
+  type: article
+  title: "Allele-balance symmetry separates mosaic aneuploidy from mismapping in single-sample whole-genome sequencing: an open, testable method applied to mosaic variegated aneuploidy"
+  authors:
+    - family-names: Cueva
+      given-names: Mateo
+  journal: "bioRxiv"
+  year: 2026
+  # doi: "10.1101/..."   # TODO: add once the preprint is posted

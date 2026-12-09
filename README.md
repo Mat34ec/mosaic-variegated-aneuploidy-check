@@ -1,0 +1,141 @@
+# Mosaic aneuploidy check
+
+[![validate](https://github.com/Mat34ec/mosaic-aneuploidy-check/actions/workflows/validate.yml/badge.svg)](https://github.com/Mat34ec/mosaic-aneuploidy-check/actions/workflows/validate.yml)
+
+**Is the extra depth on that chromosome a real mosaic gain, or reads mismapped from a paralogue?**
+This tool answers it from one single-sample VCF, with the allele-balance symmetry test from the
+preprint. No matched normal. No reference panel.
+
+Depth can't tell the two apart. Both lift it by the same amount. The direction of the
+allele-balance shift can:
+
+- A real gain or loss widens **both** tails of the heterozygous allele-balance
+  (B-allele frequency) distribution.
+- Mismapped reads carry the reference base, so they widen **only the low tail**.
+
+```
+hi/lo = P(AB > 0.60) / P(AB < 0.40)      near 1: real change      well below 1: mismapping
+```
+
+## 1. Check that it works (about a second, no data)
+
+```bash
+git clone https://github.com/Mat34ec/mosaic-aneuploidy-check
+cd mosaic-aneuploidy-check
+pip install -r requirements.txt
+python validate.py
+```
+
+The last lines should say `all 7 checks passed`. Runs on Linux or macOS with Python 3.11 or
+newer. On Windows, use WSL: pysam, which reads the VCF, does not install on native Windows.
+
+## 2. Run it on your VCF
+
+```bash
+python scripts/aneu.py --vcf sample.vcf.gz
+```
+
+Input: a bgzipped, indexed VCF (`.vcf.gz` plus `.tbi`) with GT, GQ and AD for one sample.
+GATK HaplotypeCaller output works as is. It scans chr1-22, X and Y, named with or without
+`chr`. To scan other contigs, list them after the file name.
+
+You get one row per chromosome. On the benchmark VCF it looks like this
+(`python scripts/aneu.py --vcf tests/synthetic.vcf.gz --baseline chrNORM`):
+
+```
+contig       sites  het_frac  depth_ratio  AB<0.40  AB>0.60  hi/lo  flag
+chrNORM      4,000     0.620        1.000    0.084    0.092   1.10  -
+chrGAIN      4,000     0.607        1.159    0.161    0.158   0.98  both tails up, depth up: gain?
+chrMAP       4,000     0.634        1.159    0.306    0.005   0.02  low tail only: mismapping?
+chrHEMI      4,000     0.044        0.500    0.160    0.154   0.96  both tails up, depth down: loss?
+```
+
+GAIN and MAP have the same depth. They are 49-fold apart on hi/lo.
+
+## 3. Read the flag
+
+| flag | what it means | next step |
+|---|---|---|
+| `-` | tails at the sample's own baseline | nothing to do |
+| `both tails up, depth up: gain?` | allele balance and depth agree on an extra copy | check the 10 Mb bins in `aneu_parts.json`, then confirm with another assay |
+| `both tails up, depth down: loss?` | they agree on a missing copy | same |
+| `both tails up, depth flat: LOH?` | copy-neutral loss of heterozygosity | run the second check below |
+| `low tail only: mismapping?` | reference reads piling in from a paralogue | don't call aneuploidy here from depth |
+| `high tail only: check the sites` | neither mechanism predicts this | look at the sites |
+| `too few het sites` | fewer than 100 heterozygous sites | no reading |
+
+A tail counts as up above 1.3 times the baseline. The baseline is the median of the scanned
+autosomes; pick others with `--baseline chr1,chr2`. Depth counts as flat within 0.95 to 1.05.
+These are the thresholds the benchmark asserts. Flags tell you where to look, not what to call.
+
+Any single-copy chromosome in your sample, such as chrX in an XY sample, is a free positive
+control: its depth ratio should sit near 0.50.
+
+## Second check: subclonal LOH
+
+```bash
+python scripts/loh_scan.py --vcf sample.vcf.gz
+```
+
+For each 10 Mb bin it computes E[z²] of the allele-count z-score, split by the sign of z.
+Clean heterozygous sites give 1 on both sides. Both sides up: copy-number change or LOH.
+Only z < 0 up: mismapping. Per-bin values go to `loh_bins.json`.
+
+## What the benchmark does
+
+`validate.py` builds a synthetic VCF with four contigs of known composition and runs the
+unmodified analysis code on it. GAIN and MAP get the same depth lift on purpose. Seven
+assertions run, and two of them fail if the test is secretly just reading depth. Expected
+output: `results/discriminator_validation.txt`.
+
+## Optional: the 12-gene panel lane from the preprint
+
+The preprint pairs the test with a 12-gene panel analysed exhaustively instead of filtered.
+
+```bash
+python validate.py --panel      # builds the panel BED live from Ensembl, with provenance
+bcftools query -R mva_panel.GRCh38.chr.bed \
+  -f '%CHROM\t%POS\t%REF\t%ALT\t%FILTER\t%QUAL[\t%GT\t%AD\t%DP\t%GQ\t%PGT\t%PID]\n' \
+  sample.vcf.gz > panel_variants.tsv
+python scripts/annotate_and_triage.py --input panel_variants.tsv
+```
+
+Population frequency comes from gnomAD through Ensembl VEP, never from `INFO/AF`, which in GATK
+VCFs is a per-sample allele fraction. Variants absent from gnomAD count as frequency 0. Both
+homozygous and compound heterozygous models are scored. The PGT and PID fields are GATK's; edit the
+query for other callers. Needs network access for Ensembl REST.
+
+## Figures
+
+```bash
+pip install matplotlib
+python figures/fig1.py fig1                         # method overview
+python figures/fig2.py tests/synthetic.vcf.gz fig2  # benchmark (run validate.py first)
+```
+
+## Limits
+
+- The benchmark is synthetic. It does not model GC bias, reference bias, or two mechanisms in one bin.
+- The flag thresholds come from that benchmark. Check them against your own data.
+- The test weakens at low mosaic fractions, where the two modes merge into the central peak.
+- Validation on samples with orthogonally confirmed mosaic aneuploidy is the next step.
+
+## Where this comes from
+
+This is the clean, minimal release of the method in the preprint. It started as part of my
+MVA Hackathon 2026 submission, which holds the original code:
+[github.com/Mat34ec/mva-hackathon-2026](https://github.com/Mat34ec/mva-hackathon-2026).
+
+**No patient data is in this repository.**
+
+This work was made possible through the Hackathon, organized by Sage Bionetworks in partnership
+with the MVA Society, Hugging Face, and BEACON (The Benchmarking, Evaluation, and Assessment
+Consortium for Science), with prize sponsorship from AWS and Anthropic.
+
+## Cite
+
+Preprint DOI to be added. See `CITATION.cff`.
+
+## Licence
+
+CC BY 4.0, code included, as the hackathon asks of its outputs. See `LICENSE`.

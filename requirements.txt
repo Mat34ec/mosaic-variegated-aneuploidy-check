@@ -1,0 +1,6 @@
+# Core: the two scanners and the validation suite need only these.
+pysam>=0.22,<0.25
+numpy>=1.24
+
+# Optional: redraw the figures in figures/.
+#   matplotlib>=3.7
