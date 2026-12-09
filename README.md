@@ -8,7 +8,8 @@ whole-genome VCF you already have:
 1. **Mosaic aneuploidy or mismapping?** The allele-balance symmetry test reads every chromosome
    and tells a real mosaic gain or loss from reads mismapped from a paralogue.
 2. **Two hits in a known MVA gene?** A 12-gene panel led by *BUB1B*, *CEP57* and *TRIP13*,
-   analysed exhaustively under both recessive models.
+   analysed exhaustively under both recessive models. Anything it does not rank is counted
+   and, if ClinVar calls it pathogenic, named.
 
 One single-sample VCF. No matched normal, no parents, no reference panel. For research, not for
 diagnosis.
@@ -124,12 +125,46 @@ Variants absent from gnomAD count as frequency 0. Both homozygous and compound h
 are scored. The PGT and PID fields are GATK's; edit the query for other callers. Needs bcftools
 and network access to Ensembl REST.
 
-## What the benchmark does
+Nothing leaves the ranking silently. The triage counts every variant it does not rank, by reason,
+and names any set-aside variant at a site ClinVar lists as pathogenic. A founder allele just above
+`--af-max` shows up there instead of disappearing. Every variant stays in `panel_annotated.tsv`.
+
+## 5. See what common filters lose (about ten seconds, no data)
+
+```bash
+python benchmarks/filter_check.py
+```
+
+This takes every ClinVar pathogenic or likely pathogenic allele in the panel genes (Ensembl
+release 116, frozen in `benchmarks/`), builds synthetic homozygous and compound heterozygous
+genotypes from them, and runs the unmodified triage on each: once as released, and once with one
+common filter step added before it. For the seven Tier 1 genes:
+
+| step added before the triage | alleles kept | compound hets kept |
+|---|---|---|
+| none (panel as released) | 65 of 65 | 872 of 872 |
+| 1% frequency filter written `drop AF >= 0.01` | 65 | 872 |
+| the same filter written `keep AF < 0.01` | 38 (58%) | 231 (26%) |
+| the same filter on GATK's `INFO/AF` | 0 | 0 |
+| loss-of-function consequences only | 58 (89%) | 785 (90%) |
+| homozygous genotypes only | 65 | 0 |
+
+42% of these alleles have no gnomAD record. In `bcftools view -i` and in pandas, `AF < 0.01`
+compares false on a missing value, so the inclusion form drops all of them without a warning.
+`--refresh` rebuilds the snapshot from the current Ensembl release. Expected output:
+`results/filter_check.txt`.
+
+## What the benchmarks do
 
 `validate.py` builds a synthetic VCF with four contigs of known composition and runs the
 unmodified analysis code on it. GAIN and MAP get the same depth lift on purpose. Seven
 assertions run, and two of them fail if the test is secretly just reading depth. Expected
 output: `results/discriminator_validation.txt`.
+
+`benchmarks/filter_check.py` runs the gene-panel triage on synthetic genotypes built from public
+ClinVar alleles, as in section 5. It fails if the triage loses a genotype it should rank, drops a
+variant from its table, or leaves an allele it did not rank unnamed. Expected output:
+`results/filter_check.txt`.
 
 ## Figures
 
@@ -143,6 +178,8 @@ python figures/fig2.py tests/synthetic.vcf.gz fig2  # benchmark (run validate.py
 
 - The benchmark is synthetic. It does not model GC bias, reference bias, or two mechanisms in one bin.
 - The flag thresholds come from that benchmark. Check them against your own data.
+- The filter check uses ClinVar as Ensembl imports it, without a review-status filter. Its
+  genotypes are every pair of alleles within a gene: a stress test, not a model of which occur.
 - Low mosaic fractions merge into the central peak (see What to expect in MVA).
 - The next step is validation on MVA genomes with a matching karyotype. If you run it on one,
   I would like to hear how it did.

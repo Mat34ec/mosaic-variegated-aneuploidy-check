@@ -25,3 +25,4 @@ jobs:
       - run: python validate.py
       - run: python scripts/aneu.py --vcf tests/synthetic.vcf.gz --baseline chrNORM
       - run: python scripts/loh_scan.py --vcf tests/synthetic.vcf.gz
+      - run: python benchmarks/filter_check.py

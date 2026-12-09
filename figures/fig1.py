@@ -37,8 +37,8 @@ B = {
                edge=WARM, lw=1.3, tx=113.5, align="left"),
   "p1":   dict(x=(30, 55),  y=(yb0, yb1), lines=["12-gene panel", "fetched live from", "Ensembl, provenance", "logged on every run"]),
   "p2":   dict(x=(60, 93),  y=(yb0, yb1), lines=["VEP annotation", "frequency from gnomAD only,", "never from INFO/AF;", "absent from gnomAD = 0"]),
-  "p3":   dict(x=(98, 123), y=(yb0, yb1), lines=["Triage", "homozygous and", "compound-het models,", "pairs emitted"]),
-  "p4":   dict(x=(128, 150), y=(yb0, yb1), lines=["Seven checks", "sharing no", "assumptions", "with triage (Table 2)"]),
+  "p3":   dict(x=(98, 123), y=(yb0, yb1), lines=["Triage", "both recessive models,", "pairs emitted, every", "set-aside counted"]),
+  "p4":   dict(x=(128, 150), y=(yb0, yb1), lines=["Seven checks", "sharing no", "assumptions", "with triage (Table 3)"]),
 }
 def maxw(b):
     return (b["x"][1] - b["tx"]) - 2.6 if b.get("align") == "left" else (b["x"][1] - b["x"][0]) - 2.6
@@ -108,16 +108,22 @@ for a, b in zip(chain[:-1], chain[1:]):
     arrow(B[a]["x"][1], yb, B[b]["x"][0], yb)
 
 # ---- check strip ----------------------------------------------------------
-ax.add_patch(FancyBboxPatch((2, 3), 148, 9, boxstyle="round,pad=0,rounding_size=1.5", linewidth=0, facecolor=TAIL, zorder=1))
-parts = [("Check lane a without patient data:  ", "bold", "DejaVu Sans"),
-         ("python validate.py", "normal", "DejaVu Sans Mono"),
-         ("  →  synthetic VCF with known truth  →  7 assertions, about 0.5 s on a laptop", "normal", "DejaVu Sans")]
+ax.add_patch(FancyBboxPatch((2, 2), 148, 13, boxstyle="round,pad=0,rounding_size=1.5", linewidth=0, facecolor=TAIL, zorder=1))
+rows = [
+    [("Check lane a without patient data:  ", "bold", "DejaVu Sans"),
+     ("python validate.py", "normal", "DejaVu Sans Mono"),
+     ("  →  synthetic VCF with known truth  →  7 assertions, about 0.5 s", "normal", "DejaVu Sans")],
+    [("Check lane b without patient data:  ", "bold", "DejaVu Sans"),
+     ("python benchmarks/filter_check.py", "normal", "DejaVu Sans Mono"),
+     ("  →  128 public ClinVar pathogenic alleles  →  2,717 genotypes, about 10 s", "normal", "DejaVu Sans")],
+]
 fs_s = 7.4
-while sum(wu(t, fs_s, w, f) for t, w, f in parts) > 142 and fs_s > 5.5:
+while max(sum(wu(t, fs_s, w, f) for t, w, f in parts) for parts in rows) > 142 and fs_s > 5.5:
     fs_s -= 0.1
-xc = 5
-for t, w, f in parts:
-    ax.text(xc, 7.5, t, fontsize=fs_s, fontweight=w, family=f, color=INK, va="center"); xc += wu(t, fs_s, w, f)
+for yrow, parts in zip((10.9, 6.1), rows):
+    xc = 5
+    for t, w, f in parts:
+        ax.text(xc, yrow, t, fontsize=fs_s, fontweight=w, family=f, color=INK, va="center"); xc += wu(t, fs_s, w, f)
 
 fig.savefig(out + ".png", dpi=300); fig.savefig(out + ".pdf")
 print("body font", round(BODY, 1), "strip font", round(fs_s, 1))

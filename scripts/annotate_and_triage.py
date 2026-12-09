@@ -16,6 +16,9 @@ Design notes that matter for correctness:
   * Both compound-heterozygous and homozygous models are scored. Homozygous
     is common in consanguineous MVA pedigrees, so assuming compound het
     a priori would bias the search.
+  * Nothing leaves the ranking silently. Every variant the triage does not
+    rank is counted by reason, and any set-aside variant at a site ClinVar
+    lists as pathogenic is named in the output.
 
 Usage:
     python3 annotate_and_triage.py
@@ -300,12 +303,16 @@ def main():
     # ---- triage -------------------------------------------------------
     DAMAGING = {"truncating", "missense", "splice_region"}
     by_gene = defaultdict(list)
+    set_aside = defaultdict(list)   # every variant the triage does not rank, by reason
     for r in out_rows:
         if not r["gene"]:
+            set_aside["no panel-gene transcript"].append(r)
             continue
         if r["klass"] not in DAMAGING:
+            set_aside[f"consequence class '{r['klass']}'"].append(r)
             continue
         if r["af"] > args.af_max:
+            set_aside[f"gnomAD AF above --af-max {args.af_max:g}"].append(r)
             continue
         by_gene[r["gene"]].append(r)
 
@@ -364,6 +371,22 @@ def main():
                 print(f"          {v['chrom']}:{v['pos']} {v['ref']}>{v['alt']} "
                       f"{v['gt']} {v['klass']:<13} {v['hgvsp'] or v['hgvsc']} "
                       f"AF={v['af']:g} ({v['af_pop']}){phase}")
+
+    # Nothing leaves the ranking silently: count every reason, and name any set-aside
+    # variant at a site ClinVar lists as pathogenic (site-level, so check the allele).
+    PATHOGENIC = {"pathogenic", "likely_pathogenic", "pathogenic/likely_pathogenic"}
+    print("\n=== set aside by triage (all still in panel_annotated.tsv) ===")
+    if not set_aside:
+        print("  nothing")
+    for reason, vs in sorted(set_aside.items(), key=lambda x: -len(x[1])):
+        print(f"  {len(vs):>7}  {reason}")
+    flagged = [(reason, v) for reason, vs in set_aside.items() for v in vs
+               if PATHOGENIC & set(v["clinvar"].split(";"))]
+    if flagged:
+        print("  ClinVar lists pathogenic at these set-aside sites. Check each by hand:")
+        for reason, v in sorted(flagged, key=lambda x: (x[1]["chrom"], x[1]["pos"])):
+            print(f"    {v['chrom']}:{v['pos']} {v['ref']}>{v['alt']} {v['gt']} "
+                  f"{v['gene'] or '-'} {v['consequence']} AF={v['af']:g}  ({reason})")
 
     print("\nReminder: a shared non-empty PID on two variants means GATK phased "
           "them physically. Different or empty PID means phase is UNKNOWN, not trans.")
