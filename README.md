@@ -144,8 +144,9 @@ Population frequency comes from gnomAD through Ensembl VEP (gnomAD v4.1 exomes a
 Ensembl release 116), never from `INFO/AF`. In GATK VCFs that field is a per-sample allele
 fraction, and filtering on it can delete the causal alleles. A variant with no gnomAD frequency
 counts as frequency 0. Both homozygous and compound heterozygous models are scored, and a
-gene with a single rare damaging heterozygote is listed as `single het only`. The PGT and PID
-fields are GATK's; edit the query for other callers.
+gene with a single rare damaging heterozygote is listed as `single het only`. PGT and PID are
+GATK's phase fields. For a VCF without them, put `.` in their place:
+`GENO='[\t%GT\t%AD\t%DP\t%GQ\t.\t.]\n'`.
 
 Nothing leaves the ranking silently. The triage counts every variant it does not rank, by reason,
 and names any set-aside variant at a site ClinVar lists as pathogenic. An allele just above
