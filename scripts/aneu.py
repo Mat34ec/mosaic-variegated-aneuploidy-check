@@ -19,11 +19,18 @@ The statistic. For a chromosome at copy number CN in a fraction f of cells:
 
 So the MEAN allele balance stays at 0.5 by symmetry for both gain and
 loss, and the signal is in the SPREAD. Testing the mean is the wrong test
-and would return a false negative. We therefore track the fraction of het
-sites below 0.40 and above 0.60 separately, alongside depth. A real change
-lifts both tails. Reads mismapped from a paralogue carry the reference base
-and lift only the low tail. Chromosomes differ in GC content and
-mappability, which moves depth on its own, so depth alone is not evidence.
+and would return a false negative. The scan therefore tracks the fraction
+of het sites below 0.40 and above 0.60 separately, alongside depth. A real
+change lifts both tails. Reads mismapped from a paralogue carry the
+reference base and lift only the low tail. Chromosomes differ in GC content
+and mappability, which moves depth on its own, so depth alone is not
+evidence.
+
+The fixed 0.40/0.60 windows also catch more sites when depth falls, from
+binomial spread alone: a diploid chromosome at half depth lifts both tails
+with no copy change (chrLOWDP in the benchmark). Where depth is off
+baseline, confirm a tail flag with loh_scan.py, whose E[z^2] is scaled by
+each site's own depth.
 
 Prints one row per chromosome with a flag, and writes per-chromosome and
 10 Mb-bin stats as JSON (aneu_parts.json).
@@ -251,7 +258,9 @@ def report(res, baseline=None):
     print(f"\nbaseline: {how} (depth {b_dp:.1f}, AB<0.40 {b_lo:.3f}, AB>0.60 {b_hi:.3f})")
     print(f"a tail is up above {TAIL_UP}x baseline; depth is flat within "
           f"{DEPTH_FLAT[0]}-{DEPTH_FLAT[1]} (the benchmark's thresholds).")
-    print("flags say where to look, not what to call.")
+    print("lower depth alone widens the 0.40/0.60 windows (binomial spread), so where")
+    print("depth is off baseline, confirm a tail flag with loh_scan.py: its E[z^2] is")
+    print("scaled by each site's depth. flags say where to look, not what to call.")
 
 
 if __name__ == "__main__":

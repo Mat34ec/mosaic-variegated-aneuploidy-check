@@ -12,7 +12,7 @@ data, so this fixture reproduces both situations with known ground
 truth and gives them the identical depth lift. If the discriminator works, it
 must separate them anyway.
 
-Four synthetic contigs, all with the same number of sites:
+Six synthetic contigs, all with the same number of sites:
 
   chrNORM   clean diploid.          depth 1.00x, het AB ~ Binomial(DP, 0.5)
   chrGAIN   mosaic trisomy, f=0.30. depth 1.15x, het AB drawn from the two
@@ -21,13 +21,34 @@ Four synthetic contigs, all with the same number of sites:
   chrMAP    paralogous mismapping.  depth 1.15x  <-- deliberately identical
                                     to chrGAIN, but the extra reads all match
                                     the reference, so AB is pushed LOW only
-  chrHEMI   hemizygous contig.      depth 0.50x, almost no heterozygous calls
+  chrHEMI   hemizygous contig.      depth 0.50x. One copy, so heterozygous
+                                    calls collapse to 4% (genotyping errors)
+  chrLOSS   mosaic monosomy, f=0.30. depth 0.85x, het AB modes
+                                    1/(2-f)=0.588 and (1-f)/(2-f)=0.412
+  chrLOWDP  diploid at half depth.  depth 0.50x, het AB ~ Binomial(DP, 0.5):
+                                    a negative control for copy number. The
+                                    fixed 0.40/0.60 windows catch more sites
+                                    at low depth from binomial spread alone.
 
-Expected discriminator behaviour, asserted in test_discriminator.py:
+Expected behaviour, asserted in test_discriminator.py:
 
   chrGAIN   depth up AND both tails up        -> copy-number change
   chrMAP    depth up AND only the low tail up -> mismapping
-  chrHEMI   depth ratio ~ 0.50                -> one-copy change detected
+  chrHEMI   depth ratio ~ 0.50, het calls gone -> one-copy region
+  chrLOSS   depth down AND both tails up      -> copy-number change
+  chrLOWDP  both tails up from binomial spread, but the depth-standardised
+            E[z^2] of the LOH scan stays near 1 -> no copy-number change
+
+The four original contigs are generated first and from the same random
+stream as before, so their values are unchanged by the two added contigs.
+
+A second fixture, built with --sweep, holds a mosaic-fraction sweep for
+tests/test_sweep.py, which measures the detection floor: a mosaic gain, a
+mosaic loss and a copy-neutral LOH at f = 0.05 to 0.30, ten replicates of
+each, and ten diploid baseline contigs. Its allele counts are
+beta-binomial, with an overdispersion chosen to match the real genome the
+method was built on (see build_sweep), so the floor is not set by an
+idealised noise model.
 
 chrGAIN and chrMAP differ in no summary statistic except tail symmetry. That
 is the whole point: a method that only looks at depth calls them the same.
@@ -45,7 +66,19 @@ CONTIGS = {
     "chrGAIN": 5_000_000,
     "chrMAP": 5_000_000,
     "chrHEMI": 5_000_000,
+    "chrLOSS": 5_000_000,
+    "chrLOWDP": 5_000_000,
 }
+
+SWEEP_FRACTIONS = (0.05, 0.10, 0.15, 0.20, 0.25, 0.30)
+SWEEP_REPLICATES = 10
+# Beta-binomial overdispersion of allele counts in the sweep. 0.003 gives a
+# baseline (median of the ten diploid contigs) E[z^2] of 1.20 for z > 0 at
+# 44x, against 1.19, the median of the 10 Mb bins of the real genome, and a
+# high tail (AB > 0.60) of 0.106, inside the real genome's range of 0.095 to
+# 0.126 across chromosomes. Pure binomial noise (0) gives 1.07 and 0.091,
+# and would understate the floor.
+SWEEP_RHO = 0.003
 
 HEADER = """##fileformat=VCFv4.2
 ##FILTER=<ID=PASS,Description="All filters passed">
@@ -149,6 +182,100 @@ def build(path, n_sites=4000, base_depth=44, seed=20261024):
                         emit(fh, chrom, pos, ref, alt, "0/1", dp - a, a)
                     else:
                         emit(fh, chrom, pos, ref, alt, "1/1", 0, dp)
+
+                elif chrom == "chrLOSS":
+                    # real mosaic monosomy: depth down, het AB splits into
+                    # two modes, symmetric about 0.5
+                    f_loss = 0.30
+                    dp = draw_depth(base_depth, 1 - f_loss / 2, rng)
+                    if rng.random() < 0.62:
+                        p = (1 / (2 - f_loss) if rng.random() < 0.5
+                             else (1 - f_loss) / (2 - f_loss))
+                        a = binom(dp, p, rng)
+                        emit(fh, chrom, pos, ref, alt, "0/1", dp - a, a)
+                    else:
+                        emit(fh, chrom, pos, ref, alt, "1/1", 0, dp)
+
+                elif chrom == "chrLOWDP":
+                    # diploid, no copy change, but sequenced at half depth
+                    dp = draw_depth(base_depth, 0.50, rng)
+                    if rng.random() < 0.62:
+                        a = binom(dp, 0.5, rng)
+                        emit(fh, chrom, pos, ref, alt, "0/1", dp - a, a)
+                    else:
+                        emit(fh, chrom, pos, ref, alt, "1/1", 0, dp)
+    pysam.tabix_compress(plain, path, force=True)
+    pysam.tabix_index(path, preset="vcf", force=True)
+    os.remove(plain)
+    return path
+
+
+def sweep_contigs(fractions=SWEEP_FRACTIONS, reps=SWEEP_REPLICATES):
+    """(contig name, event, f) for every contig of the sweep fixture."""
+    out = [(f"chrNORM_r{r}", "norm", 0.0) for r in range(reps)]
+    for event, tag in (("gain", "GAIN"), ("loss", "LOSS"), ("cnloh", "CNLOH")):
+        for f in fractions:
+            out += [(f"chr{tag}{int(round(f * 100)):02d}_r{r}", event, f)
+                    for r in range(reps)]
+    return out
+
+
+def sweep_model(event, f):
+    """Depth ratio and the two allele-balance modes of a heterozygous site
+    for a clone fraction f:
+
+      gain   depth 1 + f/2, modes 1/(2+f) and (1+f)/(2+f)
+      loss   depth 1 - f/2, modes (1-f)/(2-f) and 1/(2-f)
+      cnloh  depth 1,       modes (1-f)/2 and (1+f)/2
+    """
+    if event == "gain":
+        return 1 + f / 2, 1 / (2 + f), (1 + f) / (2 + f)
+    if event == "loss":
+        return 1 - f / 2, (1 - f) / (2 - f), 1 / (2 - f)
+    if event == "cnloh":
+        return 1.0, (1 - f) / 2, (1 + f) / 2
+    return 1.0, 0.5, 0.5
+
+
+def build_sweep(path, n_sites=9000, base_depth=44, seed=20261211, rho=SWEEP_RHO):
+    """Write the sweep fixture (see sweep_contigs and sweep_model).
+
+    9,000 sites per contig, about 5,600 of them heterozygous, keep each
+    contig inside one 10 Mb bin of the LOH scan, so its E[z^2] is a
+    whole-contig value; a real 10 Mb bin holds a similar number of
+    heterozygous sites. Allele counts are beta-binomial with
+    overdispersion rho (SWEEP_RHO). Drawn with numpy for speed.
+    """
+    import numpy as np
+    import pysam
+    rng = np.random.default_rng(seed)
+    contigs = sweep_contigs()
+    span = n_sites * 1700
+    shape = (1 - rho) / rho if rho > 0 else None
+    plain = path[:-3] if path.endswith(".gz") else path + ".vcf"
+    with open(plain, "w") as fh:
+        fh.write(HEADER)
+        for name, _, _ in contigs:
+            fh.write(f"##contig=<ID={name},length={span}>\n")
+        fh.write("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSYNTH01\n")
+        for name, event, f in contigs:
+            ratio, p_lo, p_hi = sweep_model(event, f)
+            mean = base_depth * ratio
+            pos = 1000 + np.cumsum(rng.integers(400, 1601, n_sites))
+            ref = rng.integers(0, 4, n_sites)
+            alt = (ref + rng.integers(1, 4, n_sites)) % 4
+            dp = np.clip(np.rint(mean + rng.normal(0, mean ** 0.5, n_sites)),
+                         10, 300).astype(int)
+            het = rng.random(n_sites) < 0.62
+            p = np.where(rng.random(n_sites) < 0.5, p_lo, p_hi)
+            if shape:
+                p = rng.beta(p * shape, (1 - p) * shape)
+            a = np.where(het, rng.binomial(dp, p), dp)
+            fh.write("".join(
+                f"{name}\t{pos[i]}\t.\t{BASES[ref[i]]}\t{BASES[alt[i]]}\t500\tPASS\t"
+                f"AF={a[i] / dp[i]:.4f}\tGT:AD:DP:GQ\t"
+                f"{'0/1' if het[i] else '1/1'}:{dp[i] - a[i]},{a[i]}:{dp[i]}:99\n"
+                for i in range(n_sites)))
     pysam.tabix_compress(plain, path, force=True)
     pysam.tabix_index(path, preset="vcf", force=True)
     os.remove(plain)
@@ -161,10 +288,22 @@ if __name__ == "__main__":
     ap.add_argument("--sites", type=int, default=4000)
     ap.add_argument("--depth", type=int, default=44)
     ap.add_argument("--seed", type=int, default=20261024)
+    ap.add_argument("--sweep", action="store_true",
+                    help="write the mosaic-fraction sweep instead "
+                         "(default output tests/sweep.vcf.gz)")
     a = ap.parse_args()
+    if a.sweep:
+        out = a.out if a.out != "tests/synthetic.vcf.gz" else "tests/sweep.vcf.gz"
+        p = build_sweep(out, base_depth=a.depth)
+        print(f"wrote {p}: {SWEEP_REPLICATES} replicates each of a diploid baseline "
+              f"and a gain, a loss and a copy-neutral LOH at f = "
+              f"{', '.join(f'{f:.2f}' for f in SWEEP_FRACTIONS)}")
+        raise SystemExit(0)
     p = build(a.out, a.sites, a.depth, a.seed)
     print(f"wrote {p}: {len(CONTIGS)} contigs x {a.sites} sites at ~{a.depth}x")
     print("  chrNORM  diploid            expect ratio 1.00, symmetric tails")
     print("  chrGAIN  mosaic trisomy 30% expect ratio >1,   BOTH tails up")
     print("  chrMAP   mismapping         expect ratio >1,   LOW tail only")
-    print("  chrHEMI  hemizygous         expect ratio ~0.50")
+    print("  chrHEMI  hemizygous         expect ratio ~0.50, het calls gone")
+    print("  chrLOSS  mosaic monosomy 30% expect ratio <1,  BOTH tails up")
+    print("  chrLOWDP diploid, half depth expect tails up, E[z^2] ~ 1")

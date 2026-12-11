@@ -6,13 +6,25 @@ The second check after aneu.py.
     python scripts/loh_scan.py --vcf sample.vcf.gz            # chr1-22, X, Y
     python scripts/loh_scan.py --vcf sample.vcf.gz chr7 chr8  # chosen contigs
 
+At each heterozygous site with alternate count a and depth d,
+z = (a - d/2) / sqrt(d/4), the binomial deviate. Because z is scaled by
+the site's own depth, E[z^2] does not rise when depth alone falls, unlike
+the share of sites outside fixed allele-balance windows (aneu.py).
+
 Why E[z^2]: splitting var(z) by the sign of z gives the variance of a
-truncated half-normal, which is not comparable to the null value of 1. The correct side-specific statistic is E[z^2], which
-equals 1 on BOTH sides under clean germline heterozygosity. So:
+truncated half-normal, which is not comparable to the null value of 1.
+The side-specific statistic is E[z^2], which is about 1 on BOTH sides
+under clean germline heterozygosity. So:
 
   E[z^2] up on both sides  -> copy-number imbalance (LOH or gain)
   E[z^2] up only for z<0   -> paralogous mismapping, reference-matching
                               reads added on one side only
+
+Sites with z = 0 count to neither side, which puts the null value slightly
+above 1 (about 1.06 at 44x), and real data add some dispersion on top
+(1.19 in the genome this was built on). So read E[z^2] against the
+sample's own baseline, the median of the autosomes, as for the tails.
+The benchmark calls a side raised above 1.3x that baseline.
 
 The scan runs genome wide rather than at one locus. A clone carrying
 arm-level or chromosome-level copy change should appear as an overdispersed
@@ -144,7 +156,8 @@ if __name__ == "__main__":
     args = ap.parse_args()
     vcf = resolve_vcf(args.vcf)
     res = run(args.chroms or default_contigs(vcf), vcf)
-    print("\nE[z^2] is 1 on both sides for clean heterozygous sites.")
+    print("\nE[z^2] is about 1 on both sides for clean heterozygous sites; read it")
+    print("against the sample's own baseline (median of the autosomes).")
     print("Both sides up: copy-number change or LOH. Only z<0 up: mismapping.")
     p = args.out or "loh_bins.json"
     allr = json.load(open(p)) if os.path.exists(p) else {}

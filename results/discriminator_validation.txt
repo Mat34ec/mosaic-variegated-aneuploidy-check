@@ -2,12 +2,26 @@
   chrGAIN:     4,000 sites  dp_med  51.0  het_frac 0.607  ab_med 0.500  ab_iqr 0.140  outside40-60 0.320
   chrMAP:     4,000 sites  dp_med  51.0  het_frac 0.634  ab_med 0.435  ab_iqr 0.090  outside40-60 0.311
   chrHEMI:     4,000 sites  dp_med  22.0  het_frac 0.044  ab_med 0.500  ab_iqr 0.140  outside40-60 0.314
+  chrLOSS:     4,000 sites  dp_med  37.0  het_frac 0.611  ab_med 0.500  ab_iqr 0.180  outside40-60 0.438
+  chrLOWDP:     4,000 sites  dp_med  22.0  het_frac 0.625  ab_med 0.500  ab_iqr 0.135  outside40-60 0.310
+  chrNORM: 1 bin(s) with >=300 het sites   median E[z^2]  z>0 1.09   z<0 1.03
+  chrGAIN: 1 bin(s) with >=300 het sites   median E[z^2]  z>0 2.03   z<0 1.95
+  chrMAP: 1 bin(s) with >=300 het sites   median E[z^2]  z>0 0.43   z<0 2.03
+  chrHEMI: no 10 Mb bin with >=300 het sites
+  chrLOSS: 1 bin(s) with >=300 het sites   median E[z^2]  z>0 2.15   z<0 2.18
+  chrLOWDP: 1 bin(s) with >=300 het sites   median E[z^2]  z>0 1.05   z<0 1.02
 
-contig    truth                       dp  ratio   <0.40   >0.60    both  hi/lo
-chrNORM   clean diploid               44  1.000   0.084   0.092   0.176   1.10
-chrGAIN   mosaic trisomy, f=0.30      51  1.159   0.161   0.158   0.320   0.98
-chrMAP    paralogous mismapping       51  1.159   0.306   0.005   0.311   0.02
-chrHEMI   hemizygous                  22  0.500   0.160   0.154   0.314   0.96
+contig    truth                     dp  ratio    het  <0.40  >0.60 hi/lo  Ez2+  Ez2-  flag (aneu.py)
+chrNORM   clean diploid             44  1.000  0.620  0.084  0.092  1.10  1.09  1.03  -
+chrGAIN   mosaic trisomy, f=0.30    51  1.159  0.607  0.161  0.158  0.98  2.03  1.95  both tails up, depth up: gain?
+chrMAP    paralogous mismapping     51  1.159  0.634  0.306  0.005  0.02  0.43  2.03  low tail only: mismapping?
+chrHEMI   hemizygous                22  0.500  0.044  0.160  0.154  0.96   n/a   n/a  both tails up, depth down: loss?
+chrLOSS   mosaic monosomy, f=0.30   37  0.841  0.611  0.218  0.220  1.01  2.15  2.18  both tails up, depth down: loss?
+chrLOWDP  diploid, half depth       22  0.500  0.625  0.157  0.153  0.97  1.05  1.02  both tails up, depth down: loss?
+
+het = heterozygous fraction of called sites. Ez2+ and Ez2- = E[z^2] for
+z > 0 and z < 0 (loh_scan.py). Baseline = chrNORM; a value is raised
+above 1.3x baseline. n/a: too few heterozygous sites for a 10 Mb bin.
 
   [PASS] hemizygous contig detected at ~0.50 depth ratio
          ratio=0.500
@@ -23,6 +37,17 @@ chrHEMI   hemizygous                  22  0.500   0.160   0.154   0.314   0.96
          gain hi/lo=0.98  map hi/lo=0.02
   [PASS] clean diploid contig is symmetric and at baseline depth
          ratio=1.000 hi/lo=1.10
+  [PASS] hemizygous contig has lost its heterozygous calls
+         het fraction hemi=0.044 norm=0.620
+  [PASS] mosaic loss raises BOTH tails, symmetrically, with depth down
+         loss <0.40=0.218 >0.60=0.220 ratio=0.841 hi/lo=1.01
+  [PASS] E[z^2] is raised on BOTH sides for the gain and the loss
+         gain 2.03/1.95  loss 2.15/2.18  vs norm 1.09/1.03
+  [PASS] E[z^2] is raised on the negative side only for mismapping
+         map z>0 0.43  z<0 2.03  vs norm 1.09/1.03
+  [PASS] half depth raises the fixed tails but NOT E[z^2]
+         low-depth <0.40=0.157 >0.60=0.153  E[z^2] 1.05/1.02 vs norm 1.09/1.03
 
-all 7 checks passed, the discriminator separates copy-number change from mismapping
-on contigs that are indistinguishable by depth.
+all 12 checks passed: the discriminator separates copy-number
+change from mismapping on contigs that are indistinguishable by depth, and
+E[z^2] separates a real imbalance from the effect of lower depth.

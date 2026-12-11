@@ -90,7 +90,7 @@ ax0.set_xticklabels(["none"])
 ax0.set_yticks([ypos[g] for g in genes])
 ax0.set_yticklabels([rf"$\it{{{g}}}$  {sum(r['gene'] == g for r in rows)}" for g in genes])
 ax0.set_ylim(-0.6, len(genes) - 0.4)
-ax0.set_title("Not in\ngnomAD", fontsize=6.5, color=ORANGE, pad=3)
+ax0.set_title("No gnomAD\nfrequency", fontsize=6.5, color=ORANGE, pad=3)
 
 ax1.set_xscale("log")
 ax1.set_xlim(3e-7, 4e-2)

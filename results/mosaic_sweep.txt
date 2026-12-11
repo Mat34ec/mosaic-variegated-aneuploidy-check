@@ -1,0 +1,41 @@
+
+baseline (median of 10 diploid contigs): depth 44, AB<0.40 0.104, AB>0.60 0.106, E[z^2] 1.20 (z>0) / 1.19 (z<0)
+Means over replicates; the tails and E[z^2] columns are fold changes over
+the baseline. Detected = above 1.3x baseline on both tails or both sides.
+
+event                f  depth  <0.40  >0.60  Ez2+  Ez2-   tails  named E[z^2]
+gain              0.05  1.023   1.00   0.99  1.03  1.03    0/10   0/10   0/10
+gain              0.10  1.045   1.05   1.04  1.10  1.10    0/10   0/10   0/10
+gain              0.15  1.068   1.15   1.12  1.19  1.22    0/10   0/10   0/10
+gain              0.20  1.093   1.27   1.24  1.35  1.35    0/10   0/10   8/10
+gain              0.25  1.127   1.39   1.39  1.51  1.50   10/10  10/10  10/10
+gain              0.30  1.157   1.58   1.58  1.75  1.73   10/10  10/10  10/10
+loss              0.05  0.977   1.04   1.02  1.02  1.03    0/10   0/10   0/10
+loss              0.10  0.955   1.17   1.14  1.08  1.10    0/10   0/10   0/10
+loss              0.15  0.932   1.30   1.34  1.24  1.21    3/10   3/10   0/10
+loss              0.20  0.907   1.54   1.55  1.41  1.42   10/10  10/10  10/10
+loss              0.25  0.873   1.86   1.82  1.64  1.67   10/10  10/10  10/10
+loss              0.30  0.841   2.21   2.12  1.95  1.96   10/10  10/10  10/10
+copy-neutral LOH  0.05  1.000   1.10   1.07  1.09  1.09    0/10   0/10   0/10
+copy-neutral LOH  0.10  1.000   1.41   1.38  1.37  1.38   10/10  10/10  10/10
+copy-neutral LOH  0.15  1.000   1.84   1.83  1.83  1.83   10/10  10/10  10/10
+copy-neutral LOH  0.20  1.000   2.41   2.38  2.41  2.47   10/10  10/10  10/10
+copy-neutral LOH  0.25  1.000   2.99   2.96  3.26  3.24   10/10  10/10  10/10
+copy-neutral LOH  0.30  1.000   3.57   3.47  4.22  4.24   10/10  10/10  10/10
+
+tails, named and E[z^2] = replicates detected: both tails up; both tails up
+and the flag names the event (depth up, down or flat); E[z^2] up on both sides.
+Detection floor at about 44x (smallest f detected in all 10 replicates, and at every larger f):
+  gain              tails 0.25       named 0.25       E[z^2] 0.25
+  loss              tails 0.20       named 0.20       E[z^2] 0.20
+  copy-neutral LOH  tails 0.10       named 0.10       E[z^2] 0.10
+
+  [PASS] no diploid baseline contig is flagged
+         -
+  [PASS] at the largest fraction, every replicate is detected by both checks and named
+         gain: 10/10/10 of 10; loss: 10/10/10 of 10; copy-neutral LOH: 10/10/10 of 10
+  [PASS] at the smallest fraction, no replicate is detected by either check
+         gain: 0/0 of 10; loss: 0/0 of 10; copy-neutral LOH: 0/0 of 10
+  [PASS] every mean signal grows with the clone fraction
+
+all 4 sweep checks passed

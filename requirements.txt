@@ -1,6 +1,6 @@
-# Core: the two scanners and the validation suite need only these.
-pysam>=0.22,<0.25
-numpy>=1.24
-
-# Optional: redraw the figures in figures/.
-#   matplotlib>=3.7
+# Tested with Python 3.11 to 3.13 on Linux and macOS (CI), and these exact versions.
+# Core: the scanners, the benchmark, the sweep and the filter check.
+pysam==0.24.1
+numpy==2.4.6
+# The figure scripts in figures/.
+matplotlib==3.11.2

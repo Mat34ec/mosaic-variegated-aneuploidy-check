@@ -1,11 +1,13 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite the preprint below."
+message: "If you use this software, please cite the preprint below, and the archived release of this repository."
 title: "Mosaic variegated aneuploidy check: allele-balance symmetry test and MVA gene panel for single-sample whole-genome sequencing"
 authors:
   - family-names: Cueva
     given-names: Mateo
     # orcid: "https://orcid.org/XXXX-XXXX-XXXX-XXXX"   # TODO: add once known
-license: CC-BY-4.0
+license: MIT
+version: "1.0.0"
+# doi: "10.5281/zenodo..."   # TODO: the Zenodo DOI of the v1.0.0 release
 repository-code: "https://github.com/Mat34ec/mosaic-variegated-aneuploidy-check"
 keywords:
   - mosaic variegated aneuploidy

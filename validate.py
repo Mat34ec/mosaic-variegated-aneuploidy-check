@@ -1,18 +1,28 @@
 #!/usr/bin/env python3
 """
-One-command validation of the method's central claim.
+One-command validation of the copy-number checks.
 
     python validate.py
 
-Runs with **no real sample data and no API key**. Builds a synthetic VCF with four
-contigs of known composition, runs the unmodified analysis code from
-scripts/aneu.py against it, and checks that the discriminator does what the
-preprint claims: separate a real mosaic chromosome gain from paralogous
-mismapping on contigs that are indistinguishable by read depth.
+Runs with **no real sample data and no API key**, in about 20 seconds.
+
+1. The benchmark (tests/test_discriminator.py). Builds a synthetic VCF with
+   six contigs of known composition, runs the unmodified analysis code from
+   scripts/aneu.py and scripts/loh_scan.py against it, and checks that the
+   method does what the preprint claims: separate a real mosaic gain or loss
+   from paralogous mismapping on contigs that are indistinguishable by read
+   depth, and separate a real allelic imbalance from the effect of lower
+   depth. 12 checks.
+2. The sweep (tests/test_sweep.py). Gains, losses and copy-neutral LOH at
+   clone fractions from 5% to 30%, ten replicates each, to measure the
+   detection floor at 44x. 4 checks.
+
+Saved output of both: results/discriminator_validation.txt and
+results/mosaic_sweep.txt.
 
 Requires only pysam and numpy:
 
-    pip install pysam numpy
+    pip install -r requirements.txt
 
 Other entry points:
 
@@ -30,7 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def run(cmd, **kw):
-    print("$ " + " ".join(cmd))
+    print("$ " + " ".join(cmd), flush=True)
     return subprocess.run(cmd, check=False, **kw).returncode
 
 
@@ -44,7 +54,12 @@ def do_validate():
     if missing:
         print(f"Missing: {', '.join(missing)}\n  pip install {' '.join(missing)}")
         return 1
-    return run([sys.executable, os.path.join(HERE, "tests", "test_discriminator.py")])
+    bad = 0
+    for test in ("test_discriminator.py", "test_sweep.py"):
+        bad += run([sys.executable, os.path.join(HERE, "tests", test)]) != 0
+        print(flush=True)
+    print("validation " + ("FAILED" if bad else "passed: benchmark and sweep"))
+    return 1 if bad else 0
 
 
 def do_panel():
@@ -56,6 +71,7 @@ def do_clean():
     import shutil
     gone = []
     for p in ("tests/synthetic.vcf.gz", "tests/synthetic.vcf.gz.tbi",
+              "tests/sweep.vcf.gz", "tests/sweep.vcf.gz.tbi",
               "aneu_parts.json", "loh_bins.json"):
         f = os.path.join(HERE, p)
         if os.path.exists(f):
