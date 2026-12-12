@@ -7,7 +7,8 @@ contigs of known composition (tests/make_synthetic_vcf.py), runs the unmodified
 analysis code from scripts/aneu.py and scripts/loh_scan.py against it, and
 asserts that the method behaves as the preprint claims.
 
-The claim under test (preprint, Section 2.4):
+The claim under test (preprint, Results, "Allele balance separates a mosaic
+gain from mismapping"):
 
     Depth alone cannot separate a real mosaic chromosome gain from paralogous
     mismapping. The shape of the heterozygous allele-balance distribution can,
@@ -24,9 +25,9 @@ heterozygous sites at lower depth from binomial spread alone, so a contig at
 half depth (chrLOWDP, diploid) raises both tails with no copy change. The
 LOH scan's E[z^2] divides by the binomial variance at each site's own depth,
 so it stays at baseline there and rises only for a real imbalance (chrGAIN,
-chrLOSS). The hemizygous contig (chrHEMI) is recognised by its depth ratio
-and by the collapse of heterozygous calls, not by its tails, which rise for
-the same reason as chrLOWDP's.
+chrLOSS). The hemizygous contig (chrHEMI) has no heterozygous sites, so it
+has no tails and no E[z^2]; it is recognised by its depth ratio and by the
+loss of heterozygous calls.
 
     python tests/test_discriminator.py        # standalone, prints a table
     pytest tests/                             # or under pytest
@@ -102,7 +103,7 @@ def contig_ez2(bins):
 
 
 def fmt(x, spec):
-    return "n/a" if x is None else format(x, spec)
+    return "n/a" if x is None or x != x else format(x, spec)
 
 
 def analyse(vcf=None, contigs=None, baseline=("chrNORM",), quiet=False):
@@ -154,11 +155,11 @@ def report(st):
     for c, t in TRUTH.items():
         s = st[c]
         print(f"{c:<9} {t:<24} {s['dp']:>3.0f} {s['ratio']:>6.3f} {s['het_frac']:>6.3f} "
-              f"{s['lo']:>6.3f} {s['hi']:>6.3f} {s['sym']:>5.2f} "
+              f"{fmt(s['lo'], '>6.3f'):>6} {fmt(s['hi'], '>6.3f'):>6} {fmt(s['sym'], '>5.2f'):>5} "
               f"{fmt(s['ez2_pos'], '>5.2f'):>5} {fmt(s['ez2_neg'], '>5.2f'):>5}  {s['flag']}")
     print("\nhet = heterozygous fraction of called sites. Ez2+ and Ez2- = E[z^2] for")
     print("z > 0 and z < 0 (loh_scan.py). Baseline = chrNORM; a value is raised")
-    print(f"above {UP}x baseline. n/a: too few heterozygous sites for a 10 Mb bin.")
+    print(f"above {UP}x baseline. n/a: no heterozygous sites, or too few for a 10 Mb bin.")
 
 
 def run_checks(st):
@@ -206,9 +207,8 @@ def run_checks(st):
         0.95 <= n["ratio"] <= 1.05 and n["sym"] > 0.70,
         f"ratio={n['ratio']:.3f} hi/lo={n['sym']:.2f}")
 
-    # 8. A one-copy region is recognised by the collapse of heterozygous
-    #    calls as well as by depth. Its tails are not the evidence: its few
-    #    remaining het calls sit at half depth (see check 12).
+    # 8. A one-copy region is recognised by the loss of heterozygous calls
+    #    as well as by depth. It has no heterozygous sites, so no tails.
     chk("hemizygous contig has lost its heterozygous calls",
         h["het_frac"] < 0.10 and n["het_frac"] > 0.50,
         f"het fraction hemi={h['het_frac']:.3f} norm={n['het_frac']:.3f}")

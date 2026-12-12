@@ -21,8 +21,9 @@ Six synthetic contigs, all with the same number of sites:
   chrMAP    paralogous mismapping.  depth 1.15x  <-- deliberately identical
                                     to chrGAIN, but the extra reads all match
                                     the reference, so AB is pushed LOW only
-  chrHEMI   hemizygous contig.      depth 0.50x. One copy, so heterozygous
-                                    calls collapse to 4% (genotyping errors)
+  chrHEMI   hemizygous contig.      depth 0.50x. One copy, so no heterozygous
+                                    calls: no allele-balance tails and no
+                                    E[z^2], only depth and the lost hets
   chrLOSS   mosaic monosomy, f=0.30. depth 0.85x, het AB modes
                                     1/(2-f)=0.588 and (1-f)/(2-f)=0.412
   chrLOWDP  diploid at half depth.  depth 0.50x, het AB ~ Binomial(DP, 0.5):
@@ -175,13 +176,15 @@ def build(path, n_sites=4000, base_depth=44, seed=20261024):
                         emit(fh, chrom, pos, ref, alt, "1/1", extra_ref, dp_true)
 
                 elif chrom == "chrHEMI":
-                    # hemizygous: half depth, essentially no true hets
+                    # hemizygous: one copy, so no heterozygous site at all.
+                    # Earlier versions wrote 4% of sites as balanced hets, which
+                    # is diploid noise at half depth, not what one copy gives.
+                    # The two draws stay so that the contigs after this one
+                    # keep their values.
                     dp = draw_depth(base_depth, 0.50, rng)
                     if rng.random() < 0.04:
-                        a = binom(dp, 0.5, rng)
-                        emit(fh, chrom, pos, ref, alt, "0/1", dp - a, a)
-                    else:
-                        emit(fh, chrom, pos, ref, alt, "1/1", 0, dp)
+                        binom(dp, 0.5, rng)
+                    emit(fh, chrom, pos, ref, alt, "1/1", 0, dp)
 
                 elif chrom == "chrLOSS":
                     # real mosaic monosomy: depth down, het AB splits into

@@ -40,9 +40,9 @@ pip install -r requirements.txt
 python validate.py
 ```
 
-The last line should read `validation passed: benchmark and sweep`. Tested with Python 3.11 to
-3.13 on Linux and macOS, with the exact versions in `requirements.txt`. On Windows, use WSL:
-pysam, which reads the VCF, does not install on native Windows.
+The last line should read `validation passed: benchmark, sweep and edge cases`. Tested with
+Python 3.11 to 3.13 on Linux and macOS, with the exact versions in `requirements.txt`. On
+Windows, use WSL: pysam, which reads the VCF, does not install on native Windows.
 
 ## 2. Check for mosaic aneuploidy
 
@@ -52,7 +52,8 @@ python scripts/aneu.py --vcf sample.vcf.gz
 
 Input: a bgzipped, indexed VCF (`.vcf.gz` plus `.tbi`) with GT, GQ and AD for one sample.
 GATK HaplotypeCaller output works as is. It scans chr1-22, X and Y, named with or without
-`chr`. To scan other contigs, list them after the file name.
+`chr`. To scan other contigs, list them after the file name. Results go to `aneu_parts.json`,
+which each run replaces; to scan one VCF in several runs, add `--append` to the later ones.
 
 You get one row per chromosome. On the benchmark VCF it looks like this
 (`python scripts/aneu.py --vcf tests/synthetic.vcf.gz --baseline chrNORM`):
@@ -62,7 +63,7 @@ contig        sites  het_frac  depth_ratio  AB<0.40  AB>0.60  hi/lo  flag
 chrNORM       4,000     0.620        1.000    0.084    0.092   1.10  -
 chrGAIN       4,000     0.607        1.159    0.161    0.158   0.98  both tails up, depth up: gain?
 chrMAP        4,000     0.634        1.159    0.306    0.005   0.02  low tail only: mismapping?
-chrHEMI       4,000     0.044        0.500    0.160    0.154   0.96  both tails up, depth down: loss?
+chrHEMI       4,000     0.000        0.500      n/a      n/a    n/a  too few het sites
 chrLOSS       4,000     0.611        0.841    0.218    0.220   1.01  both tails up, depth down: loss?
 chrLOWDP      4,000     0.625        0.500    0.157    0.153   0.97  both tails up, depth down: loss?
 ```
@@ -70,8 +71,8 @@ chrLOWDP      4,000     0.625        0.500    0.157    0.153   0.97  both tails 
 GAIN and MAP have the same depth. They are 49-fold apart on hi/lo. LOWDP is a diploid contig
 at half depth, and its flag is wrong on purpose: the fixed 0.40 and 0.60 windows catch more
 sites when depth falls, from binomial spread alone. The second check below is scaled by depth
-and is not fooled (section 3). HEMI is a one-copy contig: what marks it is the depth ratio and
-the collapse of heterozygous calls (`het_frac` 0.044), not its tails.
+and is not fooled (section 3). HEMI is a one-copy contig: it has no heterozygous calls and so
+no tails, and what marks it is a depth ratio of 0.50 with `het_frac` at zero.
 
 ## 3. Read the flag
 
@@ -111,10 +112,11 @@ At each heterozygous site, z = (a − d/2) / √(d/4) for alternate count a at d
 10 Mb bin the scan reports E[z²] separately for z > 0 and z < 0. Both sides up: copy-number
 change or LOH. Only z < 0 up: mismapping. Because z is scaled by each site's own depth, E[z²]
 does not rise when depth alone falls, which is what separates a real loss from a chromosome
-that is simply covered less. Clean sites give about 1 on both sides (slightly more, because
-sites with z = 0 count to neither side, and real data add dispersion), so read E[z²] against
-the median of your autosomes, with the same 1.3-fold rule as the tails. Per-bin values go to
-`loh_bins.json`.
+that is simply covered less. Clean sites give about 1 on both sides. Sites with z = 0 count to
+neither side, which lifts that null to about 1.06 at 44x and 1.10 at 20x, and real data add
+dispersion on top, so read E[z²] against the median of your autosomes, with the same 1.3-fold
+rule as the tails. Per-bin values go to `loh_bins.json`, which each run replaces (`--append`
+adds to it, as for `aneu.py`).
 
 ## 4. Check the known MVA genes
 
@@ -142,10 +144,17 @@ Use `mva_panel.GRCh38.nochr.bed` if your VCF names chromosomes without `chr`. Ne
 
 Population frequency comes from gnomAD through Ensembl VEP (gnomAD v4.1 exomes and genomes in
 Ensembl release 116), never from `INFO/AF`. In GATK VCFs that field is a per-sample allele
-fraction, and filtering on it can delete the causal alleles. A variant with no gnomAD frequency
-counts as frequency 0. Both homozygous and compound heterozygous models are scored, and a
-gene with a single rare damaging heterozygote is listed as `single het only`. PGT and PID are
-GATK's phase fields. For a VCF without them, put `.` in their place:
+fraction, and filtering on it can delete the causal alleles. The frequency is read under the
+allele as VEP writes it, which for an indel drops the shared first base (`CA>C` is `A/-`), so
+indels keep their gnomAD frequency. A variant with no gnomAD frequency counts as frequency 0.
+A multiallelic record becomes one row per alternate allele, as `bcftools norm -m-` writes it.
+
+Both homozygous and compound heterozygous models are scored, and a gene with a single rare
+damaging heterozygote is listed as `single het only`. Two heterozygous variants that GATK
+phased on the same reads (the same PID) are labelled by their PGT: `compound het, trans` if
+they sit on different copies, `alleles in cis` if they sit on the same one, which scores like
+a single het. The two alleles of a `1/2` genotype are trans. Without phase information the
+label stays `possible compound het`. For a VCF without PGT and PID, put `.` in their place:
 `GENO='[\t%GT\t%AD\t%DP\t%GQ\t.\t.]\n'`.
 
 Nothing leaves the ranking silently. The triage counts every variant it does not rank, by reason,
@@ -173,12 +182,12 @@ seven Tier 1 genes:
 |---|---|---|
 | none (panel as released) | 65 of 65 | 872 of 872 |
 | 1% frequency filter written `drop AF >= 0.01` | 65 | 872 |
-| the same filter written `keep AF < 0.01` | 38 (58%) | 231 (26%) |
+| the same filter written `keep AF < 0.01` | 41 (63%) | 294 (34%) |
 | the same filter on GATK's `INFO/AF` | 0 | 0 |
 | loss-of-function consequences only | 58 (89%) | 785 (90%) |
 | homozygous genotypes only | 65 | 0 |
 
-42% of these alleles have no gnomAD frequency in the VEP output. In `bcftools view -i` and in
+37% of these alleles have no gnomAD frequency in the VEP output. In `bcftools view -i` and in
 pandas, `AF < 0.01` compares false on a missing value, so the inclusion form drops all of them
 without a warning. Established prioritisation tools do not make this error: Exomiser fails a
 variant only when a recorded frequency exceeds the cut-off, and slivar gives an allele absent
@@ -187,7 +196,7 @@ snapshot from the current Ensembl release. Expected output: `results/filter_chec
 
 ## What the benchmarks do
 
-`validate.py` runs two tests on synthetic VCFs, with the unmodified analysis code.
+`validate.py` runs three tests on synthetic inputs, with the unmodified analysis code.
 
 - **The benchmark** (`tests/test_discriminator.py`): six contigs of known composition: clean
   diploid, a 30% mosaic trisomy, mismapping with the same depth lift as the trisomy,
@@ -199,6 +208,11 @@ snapshot from the current Ensembl release. Expected output: `results/filter_chec
   beta-binomial with an overdispersion (0.003) that reproduces the real genome's median E[z²]
   of 1.19 and puts the high tail inside its observed range. It reports the detection floor.
   Expected output: `results/mosaic_sweep.txt`.
+- **The edge cases** (`tests/test_edge_cases.py`): tiny inputs whose right answer is known by
+  hand. Indel frequencies, multiallelic records and phase labels in the triage, with VEP
+  replaced by fixed records so it runs offline; sites with z = 0 and the null E[z²] at even,
+  odd and mixed depths; and the JSON outputs. 19 checks. Expected output:
+  `results/edge_cases.txt`.
 
 `benchmarks/filter_check.py` runs the gene-panel triage on synthetic genotypes built from public
 ClinVar alleles, as in section 5. It fails if the triage loses a genotype it should rank, drops a
@@ -230,6 +244,7 @@ original hackathon submission,
 | Supplementary Table 1 | `tests/test_discriminator.py` | `results/discriminator_validation.txt` |
 | Supplementary Table 2 | `tests/test_sweep.py` | `results/mosaic_sweep.txt` |
 | Supplementary Table 3 | `benchmarks/filter_check.py` | `results/filter_check.txt` |
+| Methods, null value of E[z²] | `tests/test_edge_cases.py` | `results/edge_cases.txt` |
 | Results on the child's genome: copy number and LOH | hackathon repo `scripts/aneu.py`, `scripts/loh_scan.py` | same statistics as `scripts/` here |
 | Table 2, AVI decomposition | hackathon repo `scripts/atlas_decompose.py` | needs an AlphaGenome API key |
 | Table 2, splicing (AlphaGenome) | hackathon repo `scripts/score_bub1b_alphagenome.py`, `scripts/score_controls_alphagenome.py` | needs an AlphaGenome API key |

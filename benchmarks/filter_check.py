@@ -251,7 +251,7 @@ def allele_table(snap):
         key = f"{a['chrom']} {a['pos']} . {a['ref']} {a['alt']} . . ."
         rec = recs[key]
         tc = AT.pick_consequence(rec)
-        af, af_pop = AT.max_gnomad_af(rec.get("colocated_variants"), a["alt"])
+        af, af_pop = AT.max_gnomad_af(rec.get("colocated_variants"), AT.vep_allele(rec, a["alt"]))
         # the gene is whatever the panel itself assigns, so the check reads its own output
         rows.append(dict(a, key=key, gene=tc.get("gene_symbol", a["gene"]),
                          region_gene=a["gene"],
@@ -363,7 +363,7 @@ def evaluate(rows, recs):
                     models, annotated, named = run_triage([tsv_line(v, gt) for v in passed], work)
                     model = models.get(gene, "")
                     o[recipe] = model == "homozygous" if recipe == "hom_only" else \
-                        model in ("homozygous", "possible compound het")
+                        model in ("homozygous", "possible compound het", "compound het, trans")
                     if recipe == "panel":
                         if o["eligible"] and not o["panel"]:
                             checks.append(f"panel lost an eligible {kind} genotype in {gene}")

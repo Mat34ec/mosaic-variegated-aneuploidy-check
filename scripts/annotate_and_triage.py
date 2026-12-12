@@ -13,6 +13,17 @@ Design notes that matter for correctness:
   * A variant ABSENT from gnomAD is treated as AF 0.0, not as unknown.
     Dropping unseen variants would discard exactly the class of ultra-rare
     allele that causes a severe recessive disorder.
+  * The frequency is looked up under the allele as VEP writes it. VEP drops
+    the base an indel shares with its reference (the deletion CA>C is A/-),
+    and keys its frequencies by that allele, so a lookup under the VCF allele
+    finds nothing and would report a common indel as absent from gnomAD.
+  * A multiallelic record is split into one row per alternate allele, with
+    the other alternate alleles written as reference, as bcftools norm -m-
+    does. A 1/2 genotype then becomes two heterozygous rows in one gene,
+    which are in trans: one diploid genotype puts them on different copies.
+  * Two heterozygous variants that GATK phased on the same reads (same PID)
+    are labelled cis (same PGT) or trans (different PGT). A gene whose rare
+    damaging heterozygotes are all in cis is not scored as compound het.
   * Both compound-heterozygous and homozygous models are scored. Homozygous
     is common in consanguineous MVA pedigrees, so assuming compound het
     a priori would bias the search.
@@ -140,6 +151,17 @@ def max_gnomad_af(colocated, alt):
     return best, label
 
 
+def vep_allele(rec, vcf_alt):
+    """The alternate allele as VEP writes it, which is the key of its frequencies.
+
+    VEP drops the base an indel shares with its reference: the VCF deletion
+    CA>C is A/- and its gnomAD frequencies sit under '-', and the insertion
+    C>CTT is -/TT. Falls back to the VCF allele if VEP gives no allele string.
+    """
+    alleles = (rec.get("allele_string") or "").split("/")
+    return alleles[-1] if len(alleles) > 1 and alleles[-1] else vcf_alt
+
+
 def clin_sig(colocated):
     sigs = set()
     for cv in colocated or []:
@@ -193,10 +215,19 @@ def classify(terms):
     return "other"
 
 
+def allele_gt(gt, k):
+    """Genotype for the k-th alternate allele of a multiallelic record: allele k
+    becomes 1 and every other alternate allele 0, as bcftools norm -m- writes it.
+    Phase and allele order are kept, so 1|2 gives 1|0 for allele 1, 0|1 for 2."""
+    sep = "|" if "|" in gt else "/"
+    return sep.join("1" if x == str(k) else ("." if x == "." else "0")
+                    for x in gt.replace("|", "/").split("/"))
+
+
 def load_variants(path, keep_nonpass):
     rows, skipped = [], defaultdict(int)
     with open(path) as fh:
-        for line in fh:
+        for record, line in enumerate(fh, start=1):
             f = line.rstrip("\n").split("\t")
             if len(f) < 12:
                 skipped["malformed"] += 1
@@ -213,12 +244,50 @@ def load_variants(path, keep_nonpass):
                 skipped[f"filtered:{filt}"] += 1
                 continue
 
-            rows.append({
-                "chrom": chrom, "pos": int(pos), "ref": ref, "alt": alt,
-                "filter": filt, "qual": qual, "gt": gt, "ad": ad,
-                "dp": dp, "gq": gq, "pgt": pgt, "pid": pid,
-            })
+            alts = alt.split(",")
+            ads = ad.split(",")
+            for k, one in enumerate(alts, start=1):
+                multi = len(alts) > 1
+                if one in (".", "*"):
+                    skipped["no_alt"] += 1
+                    continue
+                g = allele_gt(gt, k) if multi else gt
+                if "1" not in g.replace("|", "/").split("/"):
+                    skipped["not_carried"] += 1
+                    continue
+                rows.append({
+                    "chrom": chrom, "pos": int(pos), "ref": ref, "alt": one,
+                    "filter": filt, "qual": qual, "gt": g,
+                    "ad": f"{ads[0]},{ads[k]}" if multi and len(ads) > k else ad,
+                    "dp": dp, "gq": gq,
+                    "pgt": allele_gt(pgt, k) if multi and pgt not in ("", ".") else pgt,
+                    "pid": pid, "multiallelic": multi, "record": record,
+                })
     return rows, skipped
+
+
+def pair_phase(a, b):
+    """cis, trans or unknown for two heterozygous rows. Two alternate alleles of
+    one record (a split 1/2) are trans. Otherwise GATK's read-backed phase
+    fields decide: same PID means phased together; same PGT then means cis."""
+    if a.get("record") is not None and a.get("record") == b.get("record"):
+        return "trans"
+    if a["pid"] in ("", ".") or a["pid"] != b["pid"]:
+        return "unknown"
+    if a["pgt"] in ("", ".") or b["pgt"] in ("", "."):
+        return "unknown"
+    return "cis" if a["pgt"] == b["pgt"] else "trans"
+
+
+def gene_phase(hets):
+    """trans if any pair is phased in trans, cis if every pair is phased in cis,
+    otherwise unknown. Unknown is not trans."""
+    phases = {pair_phase(a, b) for i, a in enumerate(hets) for b in hets[i + 1:]}
+    if "trans" in phases:
+        return "trans"
+    if phases == {"cis"}:
+        return "cis"
+    return "unknown"
 
 
 def main():
@@ -235,6 +304,9 @@ def main():
 
     rows, skipped = load_variants(args.input, args.keep_nonpass)
     print(f"loaded {len(rows)} carried variants from {args.input}")
+    n_multi = sum(r["multiallelic"] for r in rows)
+    if n_multi:
+        print(f"  {n_multi} of them come from multiallelic records, one row per allele")
     for k, v in sorted(skipped.items(), key=lambda x: -x[1]):
         print(f"  skipped {v:>7}  {k}")
     if not rows:
@@ -266,7 +338,7 @@ def main():
 
         tc = pick_consequence(rec)
         col = rec.get("colocated_variants")
-        af, af_pop = max_gnomad_af(col, r["alt"])
+        af, af_pop = max_gnomad_af(col, vep_allele(rec, r["alt"]))
 
         if tc is None:
             r.update(gene="", tier="", consequence=rec.get("most_severe_consequence", ""),
@@ -330,8 +402,12 @@ def main():
         if homs:
             model = "homozygous"
             score = 100 + (20 if any(v["klass"] == "truncating" for v in homs) else 0)
+        elif len(hets) >= 2 and gene_phase(hets) == "cis":
+            model = "alleles in cis"
+            score = 20 + (10 if trunc else 0)
         elif len(hets) >= 2:
-            model = "possible compound het"
+            model = ("compound het, trans" if gene_phase(hets) == "trans"
+                     else "possible compound het")
             score = 80 + (20 if trunc else 0) + min(len(hets), 4)
         elif len(hets) == 1:
             model = "single het only"
@@ -388,8 +464,9 @@ def main():
             print(f"    {v['chrom']}:{v['pos']} {v['ref']}>{v['alt']} {v['gt']} "
                   f"{v['gene'] or '-'} {v['consequence']} AF={v['af']:g}  ({reason})")
 
-    print("\nReminder: a shared non-empty PID on two variants means GATK phased "
-          "them physically. Different or empty PID means phase is UNKNOWN, not trans.")
+    print("\nPhase: two variants with the same PID were phased by GATK on the same reads,"
+          " and are\nlabelled cis (same PGT) or trans. Different or empty PID means phase "
+          "is UNKNOWN, not trans.")
 
 
 if __name__ == "__main__":

@@ -20,11 +20,15 @@ under clean germline heterozygosity. So:
   E[z^2] up only for z<0   -> paralogous mismapping, reference-matching
                               reads added on one side only
 
-Sites with z = 0 count to neither side, which puts the null value slightly
-above 1 (about 1.06 at 44x), and real data add some dispersion on top
-(1.19 in the genome this was built on). So read E[z^2] against the
-sample's own baseline, the median of the autosomes, as for the tails.
-The benchmark calls a side raised above 1.3x that baseline.
+Sites with z = 0 count to neither side. At an even depth d that happens
+with probability P0 = C(d, d/2) / 2^d (0.12 at d = 44), which raises the
+null E[z^2] on each side to 1 / (1 - P0) (1.14); an odd depth has no z = 0
+and a null of exactly 1. Over the mixed depths of a real sample the null
+is 1 / (1 - P0/2): about 1.06 at 44x and 1.10 at 20x, a 3% difference
+across that range. Real data add dispersion on top (1.19 in the genome
+this was built on). So read E[z^2] against the sample's own baseline, the
+median of the autosomes, as for the tails. The benchmark calls a side
+raised above 1.3x that baseline. (tests/test_edge_cases.py pins this.)
 
 The scan runs genome wide rather than at one locus. A clone carrying
 arm-level or chromosome-level copy change should appear as an overdispersed
@@ -153,6 +157,9 @@ if __name__ == "__main__":
                     help="contigs to scan (default: chr1-22, X and Y)")
     ap.add_argument("--vcf", default=None, help="VCF path (else $MVA_VCF)")
     ap.add_argument("--out", default=None, help="JSON output (default loh_bins.json)")
+    ap.add_argument("--append", action="store_true",
+                    help="add to an existing JSON instead of replacing it, for runs on the "
+                         "SAME VCF split by chromosome")
     args = ap.parse_args()
     vcf = resolve_vcf(args.vcf)
     res = run(args.chroms or default_contigs(vcf), vcf)
@@ -160,7 +167,13 @@ if __name__ == "__main__":
     print("against the sample's own baseline (median of the autosomes).")
     print("Both sides up: copy-number change or LOH. Only z<0 up: mismapping.")
     p = args.out or "loh_bins.json"
-    allr = json.load(open(p)) if os.path.exists(p) else {}
+    allr = {}
+    if args.append and os.path.exists(p):
+        # merging is opt-in: a file left by another VCF would mix two samples
+        with open(p) as fh:
+            allr = json.load(fh)
     allr.update(res)
-    json.dump(allr, open(p, "w"))
-    print(f"stored {len(res)}; file holds {len(allr)}")
+    with open(p, "w") as fh:
+        json.dump(allr, fh)
+    print(f"wrote {len(res)} contig(s) to {p}"
+          + (f"; it now holds {len(allr)}" if args.append else ""))

@@ -227,6 +227,11 @@ def flag(w, ratio, base_lo, base_hi):
     return "-"
 
 
+def num(x, width, prec):
+    """A number for the table, or n/a where there is none (no heterozygous sites)."""
+    return f"{'n/a':>{width}}" if x != x else f"{x:>{width}.{prec}f}"
+
+
 def report(res, baseline=None):
     """One row per chromosome: depth ratio, both tails, hi/lo and a flag."""
     rows = {c: d["whole"] for c, d in res.items() if d.get("whole")}
@@ -244,8 +249,10 @@ def report(res, baseline=None):
         base = auto or list(rows)
         how = f"median of {len(base)} {'autosomes' if auto else 'scanned contigs'}"
     b_dp = float(np.median([rows[c]["dp_med"] for c in base]))
-    b_lo = float(np.median([rows[c]["ab_out_lo"] for c in base]))
-    b_hi = float(np.median([rows[c]["ab_out_hi"] for c in base]))
+    # a contig with too few heterozygous sites has no tails, so it cannot set them
+    tails = [c for c in base if rows[c]["n_het"] >= MIN_HET] or base
+    b_lo = float(np.nanmedian([rows[c]["ab_out_lo"] for c in tails]))
+    b_hi = float(np.nanmedian([rows[c]["ab_out_hi"] for c in tails]))
     wid = max(6, max(len(c) for c in rows))
     print(f"\n{'contig':<{wid}}  {'sites':>9}  {'het_frac':>8}  {'depth_ratio':>11}  "
           f"{'AB<0.40':>7}  {'AB>0.60':>7}  {'hi/lo':>5}  flag")
@@ -254,7 +261,8 @@ def report(res, baseline=None):
         lo, hi = w["ab_out_lo"], w["ab_out_hi"]
         hilo = hi / lo if lo else float("nan")
         print(f"{c:<{wid}}  {w['n_used']:>9,}  {w['het_frac']:>8.3f}  {ratio:>11.3f}  "
-              f"{lo:>7.3f}  {hi:>7.3f}  {hilo:>5.2f}  {flag(w, ratio, b_lo, b_hi)}")
+              f"{num(lo, 7, 3)}  {num(hi, 7, 3)}  {num(hilo, 5, 2)}  "
+              f"{flag(w, ratio, b_lo, b_hi)}")
     print(f"\nbaseline: {how} (depth {b_dp:.1f}, AB<0.40 {b_lo:.3f}, AB>0.60 {b_hi:.3f})")
     print(f"a tail is up above {TAIL_UP}x baseline; depth is flat within "
           f"{DEPTH_FLAT[0]}-{DEPTH_FLAT[1]} (the benchmark's thresholds).")
@@ -270,6 +278,9 @@ if __name__ == "__main__":
                     help="contigs to scan (default: chr1-22, X and Y)")
     ap.add_argument("--vcf", default=None, help="VCF path (else $MVA_VCF)")
     ap.add_argument("--out", default=None, help="JSON output (default aneu_parts.json)")
+    ap.add_argument("--append", action="store_true",
+                    help="add to an existing JSON instead of replacing it, for runs on the "
+                         "SAME VCF split by chromosome")
     ap.add_argument("--baseline", default=None, metavar="C1,C2",
                     help="contigs that set the baseline, comma-separated "
                          "(default: median of the scanned autosomes)")
@@ -279,10 +290,12 @@ if __name__ == "__main__":
     report(res, args.baseline.split(",") if args.baseline else None)
     path = args.out or "aneu_parts.json"
     allres = {}
-    if os.path.exists(path):
+    if args.append and os.path.exists(path):
+        # merging is opt-in: a file left by another VCF would mix two samples
         with open(path) as fh:
             allres = json.load(fh)
     allres.update(res)
     with open(path, "w") as fh:
         json.dump(allres, fh)
-    print(f"\nstored {len(res)} chromosome(s); file now holds {len(allres)}")
+    print(f"\nwrote {len(res)} chromosome(s) to {path}"
+          + (f"; it now holds {len(allres)}" if args.append else ""))

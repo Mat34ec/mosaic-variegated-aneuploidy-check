@@ -16,9 +16,13 @@ Runs with **no real sample data and no API key**, in about 20 seconds.
 2. The sweep (tests/test_sweep.py). Gains, losses and copy-neutral LOH at
    clone fractions from 5% to 30%, ten replicates each, to measure the
    detection floor at 44x. 4 checks.
+3. The edge cases (tests/test_edge_cases.py). Tiny inputs whose right
+   answer is known by hand: indel frequencies, multiallelic records and
+   phase in the triage (with fixed VEP records, offline), z = 0 and the
+   null E[z^2] in loh_scan.py, and the JSON outputs. 19 checks.
 
-Saved output of both: results/discriminator_validation.txt and
-results/mosaic_sweep.txt.
+Saved output: results/discriminator_validation.txt,
+results/mosaic_sweep.txt and results/edge_cases.txt.
 
 Requires only pysam and numpy:
 
@@ -55,10 +59,10 @@ def do_validate():
         print(f"Missing: {', '.join(missing)}\n  pip install {' '.join(missing)}")
         return 1
     bad = 0
-    for test in ("test_discriminator.py", "test_sweep.py"):
+    for test in ("test_discriminator.py", "test_sweep.py", "test_edge_cases.py"):
         bad += run([sys.executable, os.path.join(HERE, "tests", test)]) != 0
         print(flush=True)
-    print("validation " + ("FAILED" if bad else "passed: benchmark and sweep"))
+    print("validation " + ("FAILED" if bad else "passed: benchmark, sweep and edge cases"))
     return 1 if bad else 0
 
 

@@ -4,13 +4,13 @@ Left out: 18 P/LP alleles that sit in the padding outside the panel genes' trans
 
 ALLELES                                                   Tier 1 genes      All 12 genes
 ClinVar P/LP alleles in panel-gene transcripts                      65               128
-  absent from gnomAD                                         27 ( 42%)         54 ( 42%)
+  absent from gnomAD                                         24 ( 37%)         50 ( 39%)
   loss-of-function (VEP HIGH impact)                         58 ( 89%)        117 ( 91%)
 kept by
   panel annotation table                                     65 (100%)        128 (100%)
   panel ranked list (damaging class, AF <= 0.005)            65 (100%)        127 ( 99%)
   frequency filter, exclusion rule (drop AF >= 0.01)         65 (100%)        128 (100%)
-  frequency filter, inclusion rule (keep AF < 0.01)          38 ( 58%)         74 ( 58%)
+  frequency filter, inclusion rule (keep AF < 0.01)          41 ( 63%)         78 ( 61%)
   frequency filter on INFO/AF (keep AF < 0.01)                0 (  0%)          0 (  0%)
   loss-of-function only                                      58 ( 89%)        117 ( 91%)
 
@@ -18,7 +18,7 @@ GENOTYPES, Tier 1 genes: 65 homozygous, 872 compound heterozygous (every pair wi
   recipe, then the released triage                             homozygous      compound het
   Panel lane as released                                       65 (100%)       872 (100%)
   Frequency filter as exclusion rule (drop AF >= 0.01)         65 (100%)       872 (100%)
-  Frequency filter as inclusion rule (keep AF < 0.01)          38 ( 58%)       231 ( 26%)
+  Frequency filter as inclusion rule (keep AF < 0.01)          41 ( 63%)       294 ( 34%)
   Frequency filter on INFO/AF (keep AF < 0.01)                  0 (  0%)         0 (  0%)
   Loss-of-function consequences only                           58 ( 89%)       785 ( 90%)
   Homozygous genotypes only                                    65 (100%)         0 (  0%)
@@ -28,7 +28,7 @@ GENOTYPES, All 12 genes: 128 homozygous, 2589 compound heterozygous (every pair 
   recipe, then the released triage                             homozygous      compound het
   Panel lane as released                                      127 ( 99%)      2531 ( 98%)
   Frequency filter as exclusion rule (drop AF >= 0.01)        127 ( 99%)      2531 ( 98%)
-  Frequency filter as inclusion rule (keep AF < 0.01)          73 ( 57%)       792 ( 31%)
+  Frequency filter as inclusion rule (keep AF < 0.01)          77 ( 60%)       889 ( 34%)
   Frequency filter on INFO/AF (keep AF < 0.01)                  0 (  0%)         0 (  0%)
   Loss-of-function consequences only                          116 ( 91%)      2273 ( 88%)
   Homozygous genotypes only                                   127 ( 99%)         0 (  0%)

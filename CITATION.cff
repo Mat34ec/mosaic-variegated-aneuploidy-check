@@ -4,10 +4,8 @@ title: "Mosaic variegated aneuploidy check: allele-balance symmetry test and MVA
 authors:
   - family-names: Cueva
     given-names: Mateo
-    # orcid: "https://orcid.org/XXXX-XXXX-XXXX-XXXX"   # TODO: add once known
 license: MIT
 version: "1.0.0"
-# doi: "10.5281/zenodo..."   # TODO: the Zenodo DOI of the v1.0.0 release
 repository-code: "https://github.com/Mat34ec/mosaic-variegated-aneuploidy-check"
 keywords:
   - mosaic variegated aneuploidy
@@ -39,4 +37,3 @@ preferred-citation:
       given-names: Mateo
   journal: "bioRxiv"
   year: 2026
-  # doi: "10.1101/..."   # TODO: add once the preprint is posted

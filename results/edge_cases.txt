@@ -1,0 +1,41 @@
+  [PASS] a deletion's gnomAD frequency is read under VEP's '-'
+         CA>C AF=0.25 (gnomade), expected 0.25 (gnomade)
+  [PASS] an insertion's gnomAD frequency is read under VEP's inserted bases
+         C>CTT AF=0.0001 (gnomadg), expected 0.0001 (gnomadg)
+  [PASS] a common deletion is set aside, not ranked as absent from gnomAD
+         CEP57 model 'single het only', expected 'single het only' (the rare insertion alone)
+  [PASS] a 1/2 record gives two heterozygous rows, one per allele, sent to VEP singly
+         GT 1/0 / 0/1, AD 2,19 / 2,21
+  [PASS] the two alleles of a 1/2 record are labelled trans
+         TRIP13 model 'compound het, trans'
+  [PASS] a 2/2 record gives one homozygous row and drops the allele not carried
+         GT 1/1, AD 0,40, model 'homozygous'
+  [PASS] a '*' allele gives no row
+         rows at 3100: ['C'], model 'single het only'
+  [PASS] two hets on the same reads with the same PGT are cis, not compound het
+         SLF2 'alleles in cis' score 35, below the compound hets 97 and 90
+  [PASS] two hets on the same reads with different PGT are trans
+         MAD1L1 'compound het, trans'
+  [PASS] two hets without a shared PID stay unknown
+         BUB1 'possible compound het'
+  [PASS] sites with z = 0 count in n but on neither side of E[z^2]
+         n=900  E[z^2] z>0 0.8182  z<0 0.8182  (expected 900 and 9/11 = 0.8182)
+  [PASS] null E[z^2] is 1/(1-P0) at 44x = 1.136
+         chrEVEN: z>0 1.1327  z<0 1.1327
+  [PASS] null E[z^2] is 1 at 45x = 1.000
+         chrODD: z>0 0.9993  z<0 0.9993
+  [PASS] null E[z^2] is 1/(1-P0/2) at 44-45x = 1.064
+         chrMIX44: z>0 1.0617  z<0 1.0617
+  [PASS] null E[z^2] is 1/(1-P0/2) at 20-21x = 1.097
+         chrMIX20: z>0 1.0964  z<0 1.0964
+  [PASS] a contig with no heterozygous sites gives no E[z^2] bin
+         chrNOHET bins: {}
+  [PASS] aneu.py replaces its JSON by default and merges only with --append
+         after run 1 ['chrEVEN'], run 2 ['chrODD'], run 3 with --append ['chrEVEN', 'chrODD']
+  [PASS] loh_scan.py replaces its JSON by default and merges only with --append
+         after run 1 ['chrEVEN'], run 2 ['chrODD'], run 3 with --append ['chrEVEN', 'chrODD']
+  [PASS] a contig with no heterozygous sites does not set the tail baseline
+         baseline: median of 3 scanned contigs (depth 44.0, AB<0.40 0.077, AB>0.60 0.077)
+         chrNOHET        500     0.000        1.000      n/a      n/a    n/a  too few het sites
+
+all 19 edge-case checks passed

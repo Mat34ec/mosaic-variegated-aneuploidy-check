@@ -29,7 +29,7 @@ plt.rcParams.update({
 })
 
 vcf, out = sys.argv[1], sys.argv[2]
-CONTIGS = ["chrNORM", "chrGAIN", "chrMAP", "chrHEMI"]
+CONTIGS = ["chrNORM", "chrGAIN", "chrMAP", "chrLOSS"]
 data = {}
 for c in CONTIGS:
     ab, dp = [], []
@@ -86,7 +86,7 @@ hist_panel(ax_b, "chrMAP", ORANGE, "Paralogous mismapping")
 
 ax_c = fig.add_subplot(gs[0, 2])
 style = {"chrNORM": (GREY, "Diploid"), "chrGAIN": (BLUE, "Mosaic trisomy"),
-         "chrMAP": (ORANGE, "Mismapping"), "chrHEMI": (INK, "Hemizygous")}
+         "chrMAP": (ORANGE, "Mismapping"), "chrLOSS": (INK, "Mosaic monosomy")}
 ax_c.axhline(1.0, color=GREY, lw=0.6, ls=(0, (3, 2)), zorder=0)
 xg = data["chrGAIN"][1] / base
 ax_c.plot([xg, xg], [0.12, 0.86], color=LIGHT, lw=0.8, zorder=0)
@@ -95,7 +95,7 @@ ax_c.text(xg - 0.015, 0.49, "same depth", color=GREY, fontsize=6, rotation=90,
 offsets = {"chrNORM": (-0.025, 0.03, "right", "bottom"),
            "chrGAIN": (0.035, -0.03, "left", "top"),
            "chrMAP": (0.035, 0.0, "left", "bottom"),
-           "chrHEMI": (0.045, -0.1, "center", "top")}
+           "chrLOSS": (0.0, -0.07, "center", "top")}
 for c in CONTIGS:
     lo, hi = tails(c)
     x, y = data[c][1] / base, hi / lo

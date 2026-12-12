@@ -10,7 +10,7 @@ BUB1B	T1	15	40170123	T	C	rs1475844293	likely pathogenic	truncating	HIGH	splice_d
 BUB1B	T1	15	40170637	C	T	rs769350713	pathogenic	truncating	HIGH	stop_gained	ENST00000287598.11:c.340C>T	ENSP00000287598.7:p.Arg114Ter	2.319e-05	False	True
 BUB1B	T1	15	40170655	C	T	rs2037151440	pathogenic	truncating	HIGH	stop_gained	ENST00000287598.11:c.358C>T	ENSP00000287598.7:p.Arg120Ter	2.698e-06	False	True
 BUB1B	T1	15	40176565	G	A	rs2037226022	likely pathogenic	truncating	HIGH	stop_gained	ENST00000287598.11:c.473G>A	ENSP00000287598.7:p.Trp158Ter	8.993e-07	False	True
-BUB1B	T1	15	40176669	CA	C	rs1179465577	pathogenic	truncating	HIGH	frameshift_variant	ENST00000287598.11:c.578del	ENSP00000287598.7:p.His193ProfsTer35	0.0	True	True
+BUB1B	T1	15	40176669	CA	C	rs1179465577	pathogenic	truncating	HIGH	frameshift_variant	ENST00000287598.11:c.578del	ENSP00000287598.7:p.His193ProfsTer35	0.0001734	False	True
 BUB1B	T1	15	40176672	C	T	rs28989186	affects;pathogenic/likely pathogenic	truncating	HIGH	stop_gained,splice_region_variant	ENST00000287598.11:c.580C>T	ENSP00000287598.7:p.Arg194Ter	0.0001734	False	True
 BUB1B	T1	15	40176674	G	T	rs2037228249	likely pathogenic	truncating	HIGH	splice_donor_variant	ENST00000287598.11:c.581+1G>T		2.414e-05	False	True
 BUB1B	T1	15	40183727	C	T	rs1403423766	pathogenic/likely pathogenic	truncating	HIGH	stop_gained	ENST00000287598.11:c.595C>T	ENSP00000287598.7:p.Arg199Ter	3.827e-05	False	True
@@ -20,7 +20,7 @@ BUB1B	T1	15	40185212	C	T	rs746135465	pathogenic	truncating	HIGH	stop_gained	ENST
 BUB1B	T1	15	40185290	C	T	rs2140890776	pathogenic	truncating	HIGH	stop_gained	ENST00000287598.11:c.877C>T	ENSP00000287598.7:p.Gln293Ter	8.993e-07	False	True
 BUB1B	T1	15	40185338	C	T	rs2037346846	pathogenic	truncating	HIGH	stop_gained	ENST00000287598.11:c.925C>T	ENSP00000287598.7:p.Gln309Ter	0.0	True	True
 BUB1B	T1	15	40185549	A	T	rs2037350060	likely pathogenic	truncating	HIGH	splice_acceptor_variant	ENST00000287598.11:c.967-2A>T		0.0	True	True
-BUB1B	T1	15	40185628	AC	A	rs770262148	pathogenic	truncating	HIGH	frameshift_variant	ENST00000287598.11:c.1045del	ENSP00000287598.7:p.Arg349AspfsTer5	0.0	True	True
+BUB1B	T1	15	40185628	AC	A	rs770262148	pathogenic	truncating	HIGH	frameshift_variant	ENST00000287598.11:c.1045del	ENSP00000287598.7:p.Arg349AspfsTer5	5.038e-05	False	True
 BUB1B	T1	15	40199624	T	A	rs2140900203	pathogenic	truncating	HIGH	stop_gained	ENST00000287598.11:c.1298T>A	ENSP00000287598.7:p.Leu433Ter	0.0	True	True
 BUB1B	T1	15	40199704	C	T	rs75763304	pathogenic	truncating	HIGH	stop_gained	ENST00000287598.11:c.1378C>T	ENSP00000287598.7:p.Gln460Ter	1.656e-05	False	True
 BUB1B	T1	15	40199713	A	T	rs1566824608	pathogenic	truncating	HIGH	stop_gained	ENST00000287598.11:c.1387A>T	ENSP00000287598.7:p.Arg463Ter	0.0	True	True
@@ -32,7 +32,7 @@ BUB1B	T1	15	40202608	C	T	rs767213728	pathogenic	truncating	HIGH	stop_gained	ENST
 BUB1B	T1	15	40202623	C	T	rs2037587680	pathogenic	truncating	HIGH	stop_gained	ENST00000287598.11:c.1663C>T	ENSP00000287598.7:p.Arg555Ter	0.0001734	False	True
 BUB1B	T1	15	40206354	TG	T	rs2140904074	pathogenic	truncating	HIGH	frameshift_variant	ENST00000287598.11:c.1906del	ENSP00000287598.7:p.Glu636ArgfsTer9	0.0	True	True
 BUB1B	T1	15	40206403	C	T	rs1401171363	pathogenic	truncating	HIGH	stop_gained	ENST00000287598.11:c.1954C>T	ENSP00000287598.7:p.Gln652Ter	8.993e-07	False	True
-BUB1B	T1	15	40209643	AC	A	rs1294054951	pathogenic	truncating	HIGH	frameshift_variant	ENST00000287598.11:c.2153del	ENSP00000287598.7:p.Thr718IlefsTer14	0.0	True	True
+BUB1B	T1	15	40209643	AC	A	rs1294054951	pathogenic	truncating	HIGH	frameshift_variant	ENST00000287598.11:c.2153del	ENSP00000287598.7:p.Thr718IlefsTer14	8.993e-06	False	True
 BUB1B	T1	15	40209701	T	G	rs759242053	likely pathogenic;pathogenic	truncating	HIGH	stop_gained	ENST00000287598.11:c.2210T>G	ENSP00000287598.7:p.Leu737Ter	9.982e-05	False	True
 BUB1B	T1	15	40210108	A	G	rs147160147	likely pathogenic	truncating	HIGH	splice_acceptor_variant	ENST00000287598.11:c.2285-2A>G		1.47e-05	False	True
 BUB1B	T1	15	40210133	C	T	rs750364303	pathogenic	truncating	HIGH	stop_gained	ENST00000287598.11:c.2308C>T	ENSP00000287598.7:p.Arg770Ter	1.802e-05	False	True
@@ -138,7 +138,7 @@ TRIM37	T3	17	59088307	C	A	rs138861038	likely pathogenic;pathogenic	truncating	HI
 TRIM37	T3	17	59088391	G	A	rs373520509	pathogenic	truncating	HIGH	stop_gained	ENST00000262294.12:c.181C>T	ENSP00000262294.7:p.Arg61Ter	2.94e-05	False	True
 TRIM37	T3	17	59088409	T	C	rs2546217470	likely pathogenic	truncating	HIGH	splice_acceptor_variant	ENST00000262294.12:c.165-2A>G		0.0	True	True
 TRIM37	T3	17	59091299	C	T	rs2546268710	likely pathogenic	truncating	HIGH	splice_donor_variant	ENST00000262294.12:c.164+1G>A		0.0	True	True
-TRIM37	T3	17	59104334	AC	A	rs312262706	likely pathogenic;pathogenic	truncating	HIGH	frameshift_variant	ENST00000262294.12:c.81del	ENSP00000262294.7:p.Cys28ValfsTer17	0.0	True	True
+TRIM37	T3	17	59104334	AC	A	rs312262706	likely pathogenic;pathogenic	truncating	HIGH	frameshift_variant	ENST00000262294.12:c.81del	ENSP00000262294.7:p.Cys28ValfsTer17	7.348e-05	False	True
 TRIM37	T3	17	59104376	G	A	rs2546470629	likely pathogenic	truncating	HIGH	stop_gained	ENST00000262294.12:c.40C>T	ENSP00000262294.7:p.Arg14Ter	3.597e-06	False	True
 TRIP13	T1	5	901414	G	A	rs759712974	pathogenic	missense	MODERATE	missense_variant	ENST00000166345.8:c.518G>A	ENSP00000166345.3:p.Arg173Gln	1.656e-05	False	True
 TRIP13	T1	5	904204	A	G	rs1754056948	pathogenic	missense	MODERATE	missense_variant	ENST00000166345.8:c.592A>G	ENSP00000166345.3:p.Ile198Val	0.0	True	True
