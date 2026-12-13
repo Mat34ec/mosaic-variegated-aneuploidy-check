@@ -17,7 +17,7 @@ abstract: >-
   ClinVar alleles shows the gene check end to end. The workflow is a research tool and has
   not been clinically validated.
 license: MIT
-version: "1.1.0"
+version: "1.2.0"
 date-released: "2026-12-13"
 doi: "10.5281/zenodo.25147366"
 identifiers:
