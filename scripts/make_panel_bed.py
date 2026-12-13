@@ -1,27 +1,25 @@
 #!/usr/bin/env python3
 """
-Build the MVA candidate-gene panel BED from Ensembl REST.
+Build the MVA gene panel BED (GRCh38, the assembly the gene check annotates)
+from Ensembl REST.
 
 Coordinates are fetched live rather than hardcoded, so the panel is
-reproducible and auditable. Emits both GRCh37
-and GRCh38 by default, and both 'chr'-prefixed and bare-contig versions,
-so the output works regardless of the VCF's naming convention.
+reproducible and auditable. Writes 'chr'-prefixed and bare-contig versions,
+so the output works whichever naming the VCF uses.
 
 Usage:
-    python make_panel_bed.py                      # both builds, 5 kb pad
-    python make_panel_bed.py --build GRCh38
-    python make_panel_bed.py --pad 10000
-    python make_panel_bed.py --out mva_panel
-    python make_panel_bed.py --genes my_genes.txt --build GRCh38 --out my_panel
+    python scripts/make_panel_bed.py                      # 12 genes, 5 kb pad
+    python scripts/make_panel_bed.py --pad 10000
+    python scripts/make_panel_bed.py --genes my_genes.txt --out my_panel
 
 A genes file has one gene per line, optionally followed by its tier (1, 2
 or 3); text after '#' is ignored. The tier goes into the BED name column
 (GENE|T1), where the triage reads the gene list and the tier bonus.
 
-Outputs per build:
-    <out>.<build>.nochr.bed     e.g.  15  40159161  40212812  BUB1B|T1
-    <out>.<build>.chr.bed       e.g.  chr15 ...
-    <out>.<build>.provenance.tsv    gene, ensembl id, locus, build, date
+Outputs:
+    <out>.GRCh38.nochr.bed     e.g.  15  40159161  40212812  BUB1B|T1
+    <out>.GRCh38.chr.bed       e.g.  chr15 ...
+    <out>.GRCh38.provenance.tsv    gene, ensembl id, locus, build, date
 """
 
 import argparse
@@ -50,18 +48,15 @@ PANEL = [
     ("BUB3",     "T3"),
 ]
 
-# Fallback symbols if the primary lookup misses on a given build.
+# Older symbols to try if the current one is not found.
 ALIASES = {
     "CENATAC":  ["CCDC84"],
     "SLF2":     ["FAM178A"],
     "MAD2L1BP": ["CMT2", "C17orf46"],
-    "TRIP13":   [],
 }
 
-SERVERS = {
-    "GRCh38": "https://rest.ensembl.org",
-    "GRCh37": "https://grch37.rest.ensembl.org",
-}
+BUILD = "GRCh38"
+REST = "https://rest.ensembl.org"
 
 PRIMARY_CONTIGS = {str(c) for c in range(1, 23)} | {"X", "Y", "MT"}
 
@@ -75,7 +70,7 @@ def lookup(server, symbol, retries=3):
             with urllib.request.urlopen(req, timeout=30) as resp:
                 return json.loads(resp.read().decode())
         except urllib.error.HTTPError as e:
-            if e.code == 400:          # symbol not found on this build
+            if e.code == 400:          # symbol not found
                 return None
             if e.code == 429:          # rate limited
                 time.sleep(2 * (attempt + 1))
@@ -117,8 +112,7 @@ def read_genes(path):
     return genes
 
 
-def build_panel(build, pad, out_prefix, panel=PANEL):
-    server = SERVERS[build]
+def build_panel(pad, out_prefix, panel=PANEL, build=BUILD, server=REST):
     rows, problems = [], []
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
@@ -190,19 +184,18 @@ def build_panel(build, pad, out_prefix, panel=PANEL):
             fh.write(f"{r['symbol']}\t{r['used_symbol']}\t{r['ensembl_id']}\t"
                      f"{r['contig']}\t{r['start']}\t{r['end']}\t{r['strand']}\t"
                      f"{r['biotype']}\t{r['tier']}\t{build}\t{pad}\t{stamp}\t"
-                     f"{SERVERS[build]}\n")
+                     f"{server}\n")
     print(f"  wrote {prov}")
 
     total_bp = sum(r["end"] - r["start"] for r in rows)
-    print(f"  {len(rows)}/{len(panel)} genes, {total_bp/1e6:.2f} Mb "
-          f"({100*total_bp/3.1e9:.4f}% of the genome)")
+    print(f"  {len(rows)}/{len(panel)} genes, {total_bp/1e6:.2f} Mb")
 
     return problems
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--build", choices=["GRCh37", "GRCh38", "both"], default="both")
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pad", type=int, default=5000,
                     help="bp added either side of the gene body (default 5000, "
                          "catches promoter and UTR-proximal variants)")
@@ -212,16 +205,10 @@ def main():
                          "line, optionally with a tier (1, 2 or 3)")
     args = ap.parse_args()
     panel = read_genes(args.genes) if args.genes else PANEL
-
-    builds = ["GRCh37", "GRCh38"] if args.build == "both" else [args.build]
-
-    all_problems = []
-    for b in builds:
-        all_problems += build_panel(b, args.pad, args.out, panel)
-
-    if all_problems:
+    problems = build_panel(args.pad, args.out, panel)
+    if problems:
         print("\n!! review these before using the panel:")
-        for p in all_problems:
+        for p in problems:
             print(f"   - {p}")
         sys.exit(1)
 

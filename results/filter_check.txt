@@ -16,7 +16,7 @@ kept by
 
 GENOTYPES, Tier 1 genes: 65 homozygous, 872 compound heterozygous (every pair within a gene; a stress test, not a model of which occur)
   recipe, then the released triage                             homozygous      compound het
-  Panel lane as released                                       65 (100%)       872 (100%)
+  Gene check as released                                       65 (100%)       872 (100%)
   Frequency filter as exclusion rule (drop AF >= 0.01)         65 (100%)       872 (100%)
   Frequency filter as inclusion rule (keep AF < 0.01)          41 ( 63%)       294 ( 34%)
   Frequency filter on INFO/AF (keep AF < 0.01)                  0 (  0%)         0 (  0%)
@@ -26,7 +26,7 @@ GENOTYPES, Tier 1 genes: 65 homozygous, 872 compound heterozygous (every pair wi
 
 GENOTYPES, All 12 genes: 128 homozygous, 2589 compound heterozygous (every pair within a gene; a stress test, not a model of which occur)
   recipe, then the released triage                             homozygous      compound het
-  Panel lane as released                                      127 ( 99%)      2531 ( 98%)
+  Gene check as released                                      127 ( 99%)      2531 ( 98%)
   Frequency filter as exclusion rule (drop AF >= 0.01)        127 ( 99%)      2531 ( 98%)
   Frequency filter as inclusion rule (keep AF < 0.01)          77 ( 60%)       889 ( 34%)
   Frequency filter on INFO/AF (keep AF < 0.01)                  0 (  0%)         0 (  0%)

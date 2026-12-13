@@ -57,7 +57,7 @@ report = open(os.path.join(ROOT, "results", "filter_check.txt")).read()
 block = report.split("GENOTYPES, Tier 1 genes:")[1].split("GENOTYPES, All 12 genes:")[0]
 n_hom, n_het = map(int, re.search(r"(\d+) homozygous, (\d+) compound", block).groups())
 LABELS = [
-    ("Panel lane as released", "Workflow as released"),
+    ("Gene check as released", "Workflow as released"),
     ("Frequency filter as exclusion rule", "Drop AF ≥ 0.01"),
     ("Frequency filter as inclusion rule", "Keep AF < 0.01"),
     ("Frequency filter on INFO/AF", "Keep INFO/AF < 0.01"),
@@ -97,7 +97,7 @@ ax1.set_xlim(3e-7, 4e-2)
 ax1.set_xticks([1e-6, 1e-5, 1e-4, 1e-3, 1e-2])
 ax1.spines["left"].set_visible(False)
 ax1.tick_params(axis="y", left=False, labelleft=False)
-for x, lab in ((0.005, "0.5%\ncut-off"), (0.01, "1%\nfilter")):
+for x in (0.005, 0.01):
     ax1.axvline(x, color=GREY, lw=0.6, ls=(0, (3, 2)), zorder=1)
 ax1.text(0.005, len(genes) - 0.45, "0.5%", color=GREY, fontsize=6, ha="right", va="bottom")
 ax1.text(0.0105, len(genes) - 0.45, "1%", color=GREY, fontsize=6, ha="left", va="bottom")

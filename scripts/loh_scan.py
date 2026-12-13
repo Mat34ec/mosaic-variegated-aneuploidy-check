@@ -30,47 +30,15 @@ across that range. Real data add dispersion on top (1.19 in the genome
 this was built on). So read E[z^2] against the sample's own baseline, the
 median of the autosomes, as for the tails. The benchmark calls a side
 raised above 1.3x that baseline. (tests/test_edge_cases.py pins this.)
-
-The scan runs genome wide rather than at one locus. A clone carrying
-arm-level or chromosome-level copy change should appear as an overdispersed
-bin somewhere, not only at the gene of interest, so a clean genome-wide
-result is a much stronger statement than a clean result at one locus.
 """
 import argparse
 import json
 import os
 import re
-import sys
 
 import numpy as np
 import pysam
 
-def resolve_vcf(cli_value=None):
-    """Locate the VCF without hardcoding anyone's directory layout.
-
-    Order: --vcf argument, then $MVA_VCF, then a *.vcf.gz in the working folder. Keeping
-    this resolvable is what lets the script run against the synthetic test
-    fixture in tests/, so the method can be validated without any real
-    sample data.
-    """
-    import glob
-    if cli_value:
-        return cli_value
-    env = os.environ.get("MVA_VCF")
-    if env:
-        return env
-    # No filename is hardcoded here, so the VCF is located by pattern.
-    for pattern in ("*.vcf.gz", "data/*.vcf.gz",
-                    os.path.join(os.environ.get("MVA_DATA", ""), "*.vcf.gz")):
-        if not pattern.strip("*/."):
-            continue
-        hits = sorted(glob.glob(pattern))
-        if hits:
-            return hits[0]
-    raise SystemExit(
-        "No VCF found. Pass --vcf PATH, or set MVA_VCF to the file or "
-        "MVA_DATA to its folder."
-    )
 BIN = 10_000_000
 STANDARD = re.compile(r"^(chr)?([1-9]|1[0-9]|2[0-2]|X|Y)$")
 
@@ -173,7 +141,7 @@ if __name__ == "__main__":
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("chroms", nargs="*",
                     help="contigs to scan (default: chr1-22, X and Y)")
-    ap.add_argument("--vcf", default=None, help="VCF path (else $MVA_VCF)")
+    ap.add_argument("--vcf", required=True, help="bgzipped, indexed VCF")
     ap.add_argument("--sample", default=None,
                     help="the sample to analyse, if the VCF has several (e.g. a trio)")
     ap.add_argument("--out", default=None, help="JSON output (default loh_bins.json)")
@@ -181,7 +149,7 @@ if __name__ == "__main__":
                     help="add to an existing JSON instead of replacing it, for runs on the "
                          "SAME VCF split by chromosome")
     args = ap.parse_args()
-    vcf = resolve_vcf(args.vcf)
+    vcf = args.vcf
     res = run(args.chroms or default_contigs(vcf), vcf, args.sample)
     print("\nE[z^2] is about 1 on both sides for clean heterozygous sites; read it")
     print("against the sample's own baseline (median of the autosomes).")

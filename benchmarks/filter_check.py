@@ -7,7 +7,7 @@ What do common variant filters lose in the MVA genes? A check on public alleles.
 
 No patient data. The alleles are every ClinVar pathogenic or likely pathogenic allele
 inside the 12-gene panel regions, as Ensembl imports them, annotated by Ensembl VEP with
-the same options the panel lane uses. Each allele is placed in synthetic single-sample
+the same options the gene check uses. Each allele is placed in synthetic single-sample
 genotypes (homozygous, and compound heterozygous with every other allele in the same
 gene). Each genotype is then run through the UNMODIFIED triage in
 scripts/annotate_and_triage.py, once as released and once with one common upstream
@@ -15,7 +15,7 @@ step added. Only that step changes between runs, so any loss is caused by it.
 
 Recipes, one change at a time:
 
-  panel       the panel lane as released: gnomAD frequency from VEP, absence counted
+  panel       the gene check as released: gnomAD frequency from VEP, absence counted
               as frequency 0, both recessive models
   excl_rule   a 1% frequency filter written as an exclusion rule ("drop AF >= 0.01"),
               which keeps a missing value
@@ -67,7 +67,7 @@ DISQUALIFY = {"benign", "likely benign", "benign/likely benign", "uncertain sign
 OUTSIDE = {"upstream_gene_variant", "downstream_gene_variant", "intergenic_variant"}
 RECIPES = ["panel", "excl_rule", "incl_rule", "info_af", "lof_only", "hom_only"]
 RECIPE_LABEL = {
-    "panel": "Panel lane as released",
+    "panel": "Gene check as released",
     "excl_rule": "Frequency filter as exclusion rule (drop AF >= 0.01)",
     "incl_rule": "Frequency filter as inclusion rule (keep AF < 0.01)",
     "info_af": "Frequency filter on INFO/AF (keep AF < 0.01)",

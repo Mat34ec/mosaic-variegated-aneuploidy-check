@@ -40,37 +40,10 @@ import argparse
 import json
 import os
 import re
-import sys
 
 import numpy as np
 import pysam
 
-def resolve_vcf(cli_value=None):
-    """Locate the VCF without hardcoding anyone's directory layout.
-
-    Order: --vcf argument, then $MVA_VCF, then a *.vcf.gz in the working folder. Keeping
-    this resolvable is what lets the script run against the synthetic test
-    fixture in tests/, so the method can be validated without any real
-    sample data.
-    """
-    import glob
-    if cli_value:
-        return cli_value
-    env = os.environ.get("MVA_VCF")
-    if env:
-        return env
-    # No filename is hardcoded here, so the VCF is located by pattern.
-    for pattern in ("*.vcf.gz", "data/*.vcf.gz",
-                    os.path.join(os.environ.get("MVA_DATA", ""), "*.vcf.gz")):
-        if not pattern.strip("*/."):
-            continue
-        hits = sorted(glob.glob(pattern))
-        if hits:
-            return hits[0]
-    raise SystemExit(
-        "No VCF found. Pass --vcf PATH, or set MVA_VCF to the file or "
-        "MVA_DATA to its folder."
-    )
 BIN = 10_000_000
 DP_HIST_MAX = 300
 AB_BINS = 200
@@ -294,7 +267,7 @@ if __name__ == "__main__":
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("chroms", nargs="*",
                     help="contigs to scan (default: chr1-22, X and Y)")
-    ap.add_argument("--vcf", default=None, help="VCF path (else $MVA_VCF)")
+    ap.add_argument("--vcf", required=True, help="bgzipped, indexed VCF")
     ap.add_argument("--sample", default=None,
                     help="the sample to analyse, if the VCF has several (e.g. a trio)")
     ap.add_argument("--out", default=None, help="JSON output (default aneu_parts.json)")
@@ -305,7 +278,7 @@ if __name__ == "__main__":
                     help="contigs that set the baseline, comma-separated "
                          "(default: median of the scanned autosomes)")
     args = ap.parse_args()
-    vcf = resolve_vcf(args.vcf)
+    vcf = args.vcf
     res = run(args.chroms or default_contigs(vcf), vcf, args.sample)
     report(res, args.baseline.split(",") if args.baseline else None)
     path = args.out or "aneu_parts.json"

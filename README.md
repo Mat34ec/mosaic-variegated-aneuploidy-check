@@ -89,13 +89,9 @@ how to change the genes and thresholds.
 
 ## 2. Check for mosaic aneuploidy
 
-```bash
-python scripts/aneu.py --vcf sample.vcf.gz
-```
-
-It scans chr1-22, X and Y, named with or without `chr`, on either assembly. To scan other
-contigs, list them after the file name. Results go to `aneu_parts.json`, which each run
-replaces; to scan one VCF in several runs, add `--append` to the later ones.
+`scripts/aneu.py` scans chr1-22, X and Y, named with or without `chr`, on either assembly. To
+scan other contigs, list them after the file name. Results go to `aneu_parts.json`, which each
+run replaces; to scan one VCF in several runs, add `--append` to the later ones.
 
 You get one row per chromosome. On the benchmark VCF it looks like this
 (`python scripts/aneu.py --vcf tests/synthetic.vcf.gz --baseline chrNORM`):
@@ -131,7 +127,7 @@ no heterozygous calls and so no tails, and what marks it is a depth ratio of 0.5
 
 A tail counts as up above 1.3 times the baseline. The baseline is the median of the scanned
 autosomes; pick others with `--baseline chr1,chr2`. Depth counts as flat within 0.95 to 1.05.
-These are the thresholds the benchmark asserts. Flags tell you where to look, not what to call.
+Flags tell you where to look, not what to call.
 
 Any single-copy chromosome in your sample, such as chrX in an XY sample, is a free positive
 control: its depth ratio should sit near 0.50 and its heterozygous fraction near zero.
@@ -147,17 +143,13 @@ as aneuploidy, and show clones big enough to see.
 
 ### Second check: subclonal LOH, and a depth-independent confirmation
 
-```bash
-python scripts/loh_scan.py --vcf sample.vcf.gz
-```
-
-At each heterozygous site, z = (a − d/2) / √(d/4) for alternate count a at depth d. For each
-10 Mb bin the scan reports E[z²] separately for z > 0 and z < 0. Both sides up: copy-number
-change or LOH. Only z < 0 up: mismapping. Because z is scaled by each site's own depth, E[z²]
-does not rise when depth alone falls, which is what separates a real loss from a chromosome
-that is simply covered less. Clean sites give about 1 on both sides. Sites with z = 0 count to
-neither side, which lifts that null to about 1.06 at 44x and 1.10 at 20x, and real data add
-dispersion on top, so read E[z²] against the median of your autosomes, with the same 1.3-fold
+`scripts/loh_scan.py` computes z = (a − d/2) / √(d/4) at each heterozygous site, for alternate
+count a at depth d, and reports E[z²] for each 10 Mb bin, separately for z > 0 and z < 0. Both
+sides up: copy-number change or LOH. Only z < 0 up: mismapping. Because z is scaled by each
+site's own depth, E[z²] does not rise when depth alone falls, which is what separates a real loss
+from a chromosome that is simply covered less. Clean sites give about 1 on both sides; sites with
+z = 0 count to neither side, which lifts that to about 1.06 at 44x and 1.10 at 20x, and real data
+add dispersion on top, so read E[z²] against the median of your autosomes, with the same 1.3-fold
 rule as the tails. Per-bin values go to `loh_bins.json`, which each run replaces (`--append`
 adds to it, as for `aneu.py`).
 
@@ -171,14 +163,10 @@ Twelve genes in three tiers, each analysed exhaustively instead of filtered:
 | 2 | *MAD2L1BP*, *BUB1*, *CEP192* | reported in one or a few families |
 | 3 | *TRIM37*, *BUB3* | indirect evidence (*TRIM37*), or a mechanistic candidate with no human report (*BUB3*) |
 
-```bash
-python validate.py --panel                                  # once: mva_panel.GRCh38.chr.bed
-python scripts/annotate_and_triage.py --vcf sample.vcf.gz   # --sample NAME for a trio VCF
-```
-
-The first command builds the panel BED live from Ensembl, with a provenance file of gene IDs,
-coordinates and date. The second reads the panel's records from the VCF, annotates them
-through the Ensembl VEP REST API and writes four files (`--out-dir` puts them in a folder):
+`python validate.py --panel` builds the panel BED (`mva_panel.GRCh38.chr.bed`) live from
+Ensembl, with a provenance file of gene IDs, coordinates and date. `annotate_and_triage.py` then
+reads the panel's records from the VCF, annotates them through the Ensembl VEP REST API and
+writes four files (`--out-dir` puts them in a folder):
 
 | file | contents |
 |---|---|
@@ -226,11 +214,10 @@ GRCh37 VCF; lift such a VCF over first, for example with Picard `LiftoverVcf`. C
 named with or without `chr`.
 
 Population frequency comes from gnomAD through Ensembl VEP (gnomAD v4.1 exomes and genomes in
-Ensembl release 116), never from `INFO/AF`. In a single-sample GATK VCF that field is 0.5 or 1.0
-for every call, so a filter on it removes everything. The frequency is read under the
-allele as VEP writes it, which for an indel drops the shared first base (`CA>C` is `A/-`), so
-indels keep their gnomAD frequency. A variant with no gnomAD frequency counts as frequency 0.
-A multiallelic record becomes one row per alternate allele, as `bcftools norm -m-` writes it.
+Ensembl release 116), never from `INFO/AF`, which in a single-sample GATK VCF is 0.5 or 1.0 for
+every call. It is read under the allele as VEP writes it, which for an indel drops the shared
+first base (`CA>C` is `A/-`), so indels keep their gnomAD frequency. A multiallelic record
+becomes one row per alternate allele, as `bcftools norm -m-` writes it.
 
 Both homozygous and compound heterozygous models are scored, and a gene with a single rare
 damaging heterozygote is listed as `single het only`. Two heterozygous variants that GATK
@@ -291,7 +278,7 @@ release. Expected output: `results/filter_check.txt`.
 tier bonus, and build a panel from that file:
 
 ```bash
-python scripts/make_panel_bed.py --genes my_genes.txt --build GRCh38 --out my_panel
+python scripts/make_panel_bed.py --genes my_genes.txt --out my_panel
 python scripts/annotate_and_triage.py --vcf sample.vcf.gz --bed my_panel.GRCh38.chr.bed
 ```
 
@@ -316,30 +303,24 @@ change does to inputs of known composition.
 
 `validate.py` runs four tests on synthetic inputs, with the unmodified analysis code.
 
-- **The benchmark** (`tests/test_discriminator.py`): six contigs of known composition: clean
-  diploid, a 30% mosaic trisomy, mismapping with the same depth lift as the trisomy,
-  hemizygous, a 30% mosaic monosomy, and diploid at half depth. Twelve assertions. Two of them
-  fail if the test is in effect reading depth, and one checks that lower depth alone moves
-  the tails but not E[z²]. Expected output: `results/discriminator_validation.txt`.
-- **The sweep** (`tests/test_sweep.py`): a gain, a loss and a copy-neutral LOH at clone
-  fractions of 5, 10, 15, 20, 25 and 30%, ten replicates each, at 44x. Allele counts are
-  beta-binomial with an overdispersion (0.003) that reproduces the real genome's median E[z²]
-  of 1.19 and puts the high tail inside its observed range. It reports the detection floor.
-  Expected output: `results/mosaic_sweep.txt`.
-- **The edge cases** (`tests/test_edge_cases.py`): tiny inputs whose right answer is known by
-  hand. Indel frequencies, multiallelic records and phase labels in the triage, with VEP
-  replaced by fixed records so it runs offline; sites with z = 0 and the null E[z²] at even,
-  odd and mixed depths; and the JSON outputs. 19 checks. Expected output:
+- **The benchmark** (`tests/test_discriminator.py`): the six contigs of section 2 and twelve
+  assertions. Two fail if the test is in effect reading depth, and one checks that lower depth
+  alone moves the tails but not E[z²]. Output: `results/discriminator_validation.txt`.
+- **The sweep** (`tests/test_sweep.py`): a gain, a loss and a copy-neutral LOH in 5 to 30% of
+  cells, ten replicates each, at 44x, with allele-count dispersion matched to a real genome
+  (median E[z²] 1.19). It reports the detection floor. Output: `results/mosaic_sweep.txt`.
+- **The edge cases** (`tests/test_edge_cases.py`): 19 tiny inputs with hand-computed answers:
+  indel frequencies, multiallelic records and phase labels in the triage (offline, with fixed
+  VEP records), sites with z = 0 and the null E[z²], and the JSON outputs. Output:
   `results/edge_cases.txt`.
-- **The VCF input** (`tests/test_vcf_input.py`): the gene check reading a VCF directly. Rows
-  identical to `bcftools query` output, pinned for a trio VCF with missing values, phase fields,
-  several filters and a multiallelic record; sample choice in all three scripts; contig names;
-  the GRCh37 guard; the gene list from the BED; the demo genome end to end, offline; and that
-  only variant sites reach Ensembl. 11 checks. Expected output: `results/vcf_input.txt`.
+- **The VCF input** (`tests/test_vcf_input.py`): 11 checks of the gene check reading a VCF:
+  rows identical to the `bcftools query` output on a trio VCF with missing values, phase
+  fields, several filters and a multiallelic record; sample choice; contig names; the GRCh37
+  guard; the gene list from the BED; the demo genome end to end; and that only variant sites
+  reach Ensembl. Output: `results/vcf_input.txt`.
 
-`benchmarks/filter_check.py` runs the gene-panel triage on synthetic genotypes built from public
-ClinVar alleles, as in section 5. It fails if the triage loses a genotype it should rank, drops a
-variant from its table, or leaves an allele it did not rank unnamed. Expected output:
+`benchmarks/filter_check.py` (section 5) fails if the triage loses a genotype it should rank,
+drops a variant from its table, or leaves an allele it did not rank unnamed. Output:
 `results/filter_check.txt`.
 
 ## Figures
@@ -373,7 +354,6 @@ original hackathon submission,
 | Table 2, splicing (AlphaGenome) | hackathon repo `scripts/score_bub1b_alphagenome.py`, `scripts/score_controls_alphagenome.py` | needs an AlphaGenome API key |
 | Table 2, splicing (SpliceAI) | not saved as a script | SpliceAI v1.3.1; set-up in the hackathon repo README |
 | Table 2, saturation scoring | hackathon repo `scripts/atlas_percentile.py`, `scripts/atlas_context_scan.py`, `scripts/check_context_hits.py` | needs an AlphaGenome API key |
-| Table 2, runs of homozygosity | not saved as a script | |
 | Table 2, depth and heterozygosity | hackathon repo `scripts/panel_cnv_pgx.py` | per-gene depth from called sites in the VCF |
 | Table 2, codon check | public sequence, no script needed | the reference codon, read from GRCh38 through the Ensembl REST sequence endpoint |
 

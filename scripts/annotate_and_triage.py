@@ -47,7 +47,6 @@ Usage:
     python scripts/annotate_and_triage.py --vcf trio.vcf.gz --sample CHILD
     python scripts/annotate_and_triage.py --vcf sample.vcf.gz --af-max 0.001 --keep-nonpass
     python scripts/annotate_and_triage.py --input variants.tsv   # bcftools query output
-    python scripts/annotate_and_triage.py --minimal ...          # if rich plugins 400
 """
 
 import argparse
@@ -93,8 +92,9 @@ SPLICE_REGION = {
     "splice_polypyrimidine_tract_variant", "splice_donor_region_variant",
 }
 
-# rough severity ordering, most severe first
-SEVERITY = (list(TRUNCATING) + list(MISSENSE_LIKE) + list(SPLICE_REGION) +
+# rough severity ordering, most severe class first (sorted within a class, so the
+# choice between transcripts does not depend on set order, which varies between runs)
+SEVERITY = (sorted(TRUNCATING) + sorted(MISSENSE_LIKE) + sorted(SPLICE_REGION) +
             ["synonymous_variant", "5_prime_UTR_variant", "3_prime_UTR_variant",
              "intron_variant", "upstream_gene_variant", "downstream_gene_variant",
              "intergenic_variant"])
@@ -482,8 +482,6 @@ def main():
                          "(default 0.005; severe recessive disease)")
     ap.add_argument("--keep-nonpass", action="store_true",
                     help="keep variants failing the GATK FILTER column")
-    ap.add_argument("--minimal", action="store_true",
-                    help="skip AlphaMissense/CADD/LOEUF plugin options")
     args = ap.parse_args()
     if args.vcf and args.input:
         sys.exit("give --vcf or --input, not both")
@@ -550,7 +548,7 @@ def main():
     batches = [rows[i:i + BATCH] for i in range(0, len(rows), BATCH)]
     print(f"annotating in {len(batches)} VEP batches")
     for i, batch in enumerate(batches, 1):
-        results = vep_post([r["vep_in"] for r in batch], rich=not args.minimal)
+        results = vep_post([r["vep_in"] for r in batch])
         for rec in results:
             annotations[rec.get("input", "")] = rec
         print(f"  batch {i}/{len(batches)}  ({len(results)} returned)")
@@ -669,7 +667,7 @@ def main():
         ("genes", ",".join(f"{g}|{t}" if t else g for g, t in panel.items() if g not in old)),
         ("ensembl_rest", REST),
         ("ensembl_release", release or "not read"),
-        ("vep_plugins", "none (--minimal)" if args.minimal else
+        ("vep_plugins",
          "AlphaMissense, CADD, LOEUF; rejected by the server for at least one batch, "
          "which was annotated without them" if PLUGINS_DROPPED else
          "AlphaMissense, CADD, LOEUF"),
@@ -689,7 +687,7 @@ def main():
         print("  1. rerun with --keep-nonpass (the causal variant may be FILTER-flagged)")
         print("  2. relax --af-max to 0.02")
         print("  3. inspect panel_annotated.tsv for intronic/UTR variants by hand")
-        print("  4. escalate to the genome-wide backstop: the panel may be wrong")
+        print("  4. widen the search to the whole genome: the cause may lie outside the panel")
     else:
         for score, gene, model, vs in candidates[:8]:
             print(f"  {score:>4}  {gene:<9} {vs[0]['tier']}  {model:<22} "
