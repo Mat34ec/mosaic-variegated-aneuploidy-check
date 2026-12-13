@@ -9,8 +9,9 @@ whole-genome VCF you already have:
 1. **Mosaic aneuploidy or mismapping?** The allele-balance symmetry test reads every chromosome
    and tells a real mosaic gain or loss from reads mismapped from a paralogue.
 2. **Two hits in a known MVA gene?** A 12-gene panel led by *BUB1B*, *CEP57* and *TRIP13*,
-   analysed exhaustively under both recessive models. Anything it does not rank is counted
-   and, if ClinVar calls it pathogenic, named.
+   annotated with public gnomAD and ClinVar data through the Ensembl VEP service (no database
+   to download) and analysed exhaustively under both recessive models. Anything it does not
+   rank is counted and, if ClinVar calls it pathogenic, named.
 
 It needs one sample's calls: no matched normal, no parents, no reference panel. It is a
 first-line analysis, meant to run before or alongside dedicated copy-number callers, not to
@@ -33,6 +34,14 @@ The direction of the allele-balance shift can:
 ```
 hi/lo = P(AB > 0.60) / P(AB < 0.40)      near 1: real change      well below 1: mismapping
 ```
+
+The gene check guards against a quieter failure. The alleles most likely to cause a severe
+recessive disorder are often too rare to be in gnomAD at all: 24 of the 65 known pathogenic
+alleles in the seven established MVA genes have no gnomAD frequency. A hand-written
+`keep AF < 0.01` filter treats the missing value as a failure and drops all 24 without warning
+([section 5](#5-see-what-an-ad-hoc-filter-script-loses-about-20-seconds-no-data)). The gene
+check counts a missing frequency as zero and lists every variant it sets aside, so an empty
+result can be told apart from a lost one.
 
 ## 1. Set up and check that it works (a few minutes, no data)
 
