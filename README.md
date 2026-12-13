@@ -276,20 +276,25 @@ Open an issue for questions, bugs or results. Please never post patient data in 
 This is the clean, minimal release of the method in the preprint. It grew out of an MVA
 Hackathon 2026 submission, whose repository holds the original code:
 [github.com/Mat34ec/mva-hackathon-2026](https://github.com/Mat34ec/mva-hackathon-2026).
+The hackathon dataset is cited under References.
 
 **No patient data is in this repository.**
 
 This work was made possible through the Hackathon, organized by Sage Bionetworks in partnership
 with the MVA Society, Hugging Face, and BEACON (The Benchmarking, Evaluation, and Assessment
-Consortium for Science), with prize sponsorship from AWS and Anthropic.
+Consortium for Science), with prize sponsorship from AWS and Anthropic. We are deeply grateful to
+the child and their family who generously contributed their data and their story to advance
+research into this rare disease. We acknowledge their trust in making this Hackathon possible.
 
 ## Cite
 
-Cite the preprint (DOI to be added) and, for the code, the archived v1.0.0 release of this
-repository (Zenodo DOI to be added). `CITATION.cff` holds both.
+Cite the preprint (DOI to be added) and, for the code, the release of this repository archived
+at Zenodo (DOI to be added). `CITATION.cff` holds both.
 
 ## References
 
+- Andreoletti G et al. Rare Disease, Real Kid. The 2026 MVA Hackathon. Synapse, 2026.
+  doi:10.7303/syn76251147 (the hackathon dataset; controlled access)
 - Matsuura S et al. Monoallelic *BUB1B* mutations and defective mitotic-spindle checkpoint in
   seven families with premature chromatid separation (PCS) syndrome. *Am J Med Genet A*
   2006;140:358–367. doi:10.1002/ajmg.a.31069

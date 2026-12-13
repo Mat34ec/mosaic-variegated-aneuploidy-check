@@ -15,7 +15,7 @@ abstract: >-
   benchmark, the mosaic-fraction sweep, the edge-case tests and the ClinVar filter check
   reproduce the preprint's numbers without patient data.
 license: MIT
-version: "1.0.0"
+version: "1.0.1"
 date-released: "2026-12-13"
 repository-code: "https://github.com/Mat34ec/mosaic-variegated-aneuploidy-check"
 keywords:
