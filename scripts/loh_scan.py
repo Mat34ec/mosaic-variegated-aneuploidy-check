@@ -5,6 +5,7 @@ The second check after aneu.py.
 
     python scripts/loh_scan.py --vcf sample.vcf.gz            # chr1-22, X, Y
     python scripts/loh_scan.py --vcf sample.vcf.gz chr7 chr8  # chosen contigs
+    python scripts/loh_scan.py --vcf trio.vcf.gz --sample CHILD  # one of several samples
 
 At each heterozygous site with alternate count a and depth d,
 z = (a - d/2) / sqrt(d/4), the binomial deviate. Because z is scaled by
@@ -85,9 +86,26 @@ def med(xs):
     return float(np.median(xs)) if xs else float("nan")
 
 
-def run(chroms, vcf):
+def pick_sample(v, wanted=None):
+    """The sample to analyse: the one named, or the only one in the VCF."""
+    samples = list(v.header.samples)
+    if wanted:
+        if wanted not in samples:
+            raise SystemExit(f"--sample {wanted}: not in the VCF, whose samples are "
+                             + ", ".join(samples))
+        return wanted
+    if len(samples) == 1:
+        return samples[0]
+    if not samples:
+        raise SystemExit("the VCF has no sample columns")
+    shown = ", ".join(samples[:6]) + (", ..." if len(samples) > 6 else "")
+    raise SystemExit(f"the VCF has {len(samples)} samples ({shown}). "
+                     "Name the one to analyse with --sample.")
+
+
+def run(chroms, vcf, sample=None):
     v = pysam.VariantFile(vcf)
-    s = list(v.header.samples)[0]
+    s = pick_sample(v, sample)
     out = {}
     for c in chroms:
         acc = {}
@@ -156,13 +174,15 @@ if __name__ == "__main__":
     ap.add_argument("chroms", nargs="*",
                     help="contigs to scan (default: chr1-22, X and Y)")
     ap.add_argument("--vcf", default=None, help="VCF path (else $MVA_VCF)")
+    ap.add_argument("--sample", default=None,
+                    help="the sample to analyse, if the VCF has several (e.g. a trio)")
     ap.add_argument("--out", default=None, help="JSON output (default loh_bins.json)")
     ap.add_argument("--append", action="store_true",
                     help="add to an existing JSON instead of replacing it, for runs on the "
                          "SAME VCF split by chromosome")
     args = ap.parse_args()
     vcf = resolve_vcf(args.vcf)
-    res = run(args.chroms or default_contigs(vcf), vcf)
+    res = run(args.chroms or default_contigs(vcf), vcf, args.sample)
     print("\nE[z^2] is about 1 on both sides for clean heterozygous sites; read it")
     print("against the sample's own baseline (median of the autosomes).")
     print("Both sides up: copy-number change or LOH. Only z<0 up: mismapping.")

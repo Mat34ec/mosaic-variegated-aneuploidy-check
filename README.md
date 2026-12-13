@@ -12,9 +12,11 @@ whole-genome VCF you already have:
    analysed exhaustively under both recessive models. Anything it does not rank is counted
    and, if ClinVar calls it pathogenic, named.
 
-One single-sample VCF. No matched normal, no parents, no reference panel. For research, not for
-diagnosis. This is the code of the preprint *Finding the genetic cause of mosaic variegated
-aneuploidy in a single whole genome* (see [Paper to code](#paper-to-code)).
+It needs one sample's calls: no matched normal, no parents, no reference panel. It is a
+first-line analysis, meant to run before or alongside dedicated copy-number callers, not to
+replace them. For research, not for diagnosis. This is the code of the preprint *Finding the
+genetic cause of mosaic variegated aneuploidy in a single whole genome* (see
+[Paper to code](#paper-to-code)).
 
 ## Why MVA needs this
 
@@ -32,7 +34,7 @@ The direction of the allele-balance shift can:
 hi/lo = P(AB > 0.60) / P(AB < 0.40)      near 1: real change      well below 1: mismapping
 ```
 
-## 1. Check that it works (about 20 seconds, no data)
+## 1. Check that it works (about half a minute, no data)
 
 ```bash
 git clone https://github.com/Mat34ec/mosaic-variegated-aneuploidy-check
@@ -41,9 +43,24 @@ pip install -r requirements.txt
 python validate.py
 ```
 
-The last line should read `validation passed: benchmark, sweep and edge cases`. Tested with
-Python 3.11 to 3.13 on Linux and macOS, with the exact versions in `requirements.txt`. On
-Windows, use WSL: pysam, which reads the VCF, does not install on native Windows.
+The last line should read `validation passed: benchmark, sweep, edge cases and VCF input`.
+Tested with Python 3.11 to 3.13 on Linux and macOS, with the exact versions in
+`requirements.txt`. On Windows, use WSL: pysam, which reads the VCF, does not install on native
+Windows.
+
+## Your own genome, in four commands
+
+```bash
+python scripts/aneu.py --vcf sample.vcf.gz                  # copy number, per chromosome
+python scripts/loh_scan.py --vcf sample.vcf.gz              # the depth-proof confirmation
+python validate.py --panel                                  # once: the gene panel, from Ensembl
+python scripts/annotate_and_triage.py --vcf sample.vcf.gz   # the known MVA genes
+```
+
+Input: a bgzipped, indexed VCF (`.vcf.gz` plus `.tbi`) with GT, GQ and AD, as GATK
+HaplotypeCaller writes it. For a VCF with several samples, such as a trio, name the child with
+`--sample` in each command. Sections 2 to 4 explain the outputs, and [Adapt it](#adapt-it) shows
+how to change the genes and thresholds.
 
 ## 2. Check for mosaic aneuploidy
 
@@ -51,10 +68,9 @@ Windows, use WSL: pysam, which reads the VCF, does not install on native Windows
 python scripts/aneu.py --vcf sample.vcf.gz
 ```
 
-Input: a bgzipped, indexed VCF (`.vcf.gz` plus `.tbi`) with GT, GQ and AD for one sample.
-GATK HaplotypeCaller output works as is. It scans chr1-22, X and Y, named with or without
-`chr`. To scan other contigs, list them after the file name. Results go to `aneu_parts.json`,
-which each run replaces; to scan one VCF in several runs, add `--append` to the later ones.
+It scans chr1-22, X and Y, named with or without `chr`, on either assembly. To scan other
+contigs, list them after the file name. Results go to `aneu_parts.json`, which each run
+replaces; to scan one VCF in several runs, add `--append` to the later ones.
 
 You get one row per chromosome. On the benchmark VCF it looks like this
 (`python scripts/aneu.py --vcf tests/synthetic.vcf.gz --baseline chrNORM`):
@@ -130,18 +146,58 @@ Twelve genes in three tiers, each analysed exhaustively instead of filtered:
 | 3 | *TRIM37*, *BUB3* | indirect evidence (*TRIM37*), or a mechanistic candidate with no human report (*BUB3*) |
 
 ```bash
-# build the panel BED live from Ensembl, with provenance
-python validate.py --panel
-BED=mva_panel.GRCh38.chr.bed
-SITE='%CHROM\t%POS\t%REF\t%ALT\t%FILTER\t%QUAL'
-GENO='[\t%GT\t%AD\t%DP\t%GQ\t%PGT\t%PID]\n'
-bcftools query -R $BED -f "$SITE$GENO" sample.vcf.gz > variants.tsv
-python scripts/annotate_and_triage.py --input variants.tsv
+python validate.py --panel                                  # once: mva_panel.GRCh38.chr.bed
+python scripts/annotate_and_triage.py --vcf sample.vcf.gz   # --sample NAME for a trio VCF
 ```
 
-Use `mva_panel.GRCh38.nochr.bed` if your VCF names chromosomes without `chr`. Needs bcftools
-(tested with 1.19; `apt install bcftools`, `brew install bcftools` or
-`conda install -c bioconda bcftools`) and network access to the Ensembl REST API.
+The first command builds the panel BED live from Ensembl, with a provenance file of gene IDs,
+coordinates and date. The second reads the panel's records from the VCF, annotates them
+through the Ensembl VEP REST API and writes four files (`--out-dir` puts them in a folder):
+
+| file | contents |
+|---|---|
+| `candidates.tsv` | genes ranked under both recessive models, with their rare damaging alleles |
+| `panel_annotated.tsv` | every variant read, with consequence, gnomAD frequency and ClinVar status |
+| `panel_variants.tsv` | the records read from the VCF |
+| `triage_provenance.tsv` | input, sample, panel, Ensembl release and options, for a methods section |
+
+Try it first on the demo genome, which `python validate.py` writes: one synthetic sample
+carrying public ClinVar alleles (made by `tests/make_demo_vcf.py`).
+
+```bash
+python scripts/annotate_and_triage.py --vcf tests/demo.vcf.gz --out-dir demo
+```
+
+```
+=== triage ===
+   117  TRIP13    T1  possible compound het  2 rare damaging allele(s)
+          chr5:901414 G>A 0/1 missense      ENSP00000166345.3:p.Arg173Gln AF=1.656e-05 (gnomade_remaining)
+          chr5:907987 G>C 0/1 truncating    ENST00000166345.8:c.673-1G>C AF=0 (absent)
+    45  CEP57     T1  single het only        1 rare damaging allele(s)
+          chr11:95812970 C>T 0/1 truncating    ENSP00000317902.5:p.Arg81Ter AF=2.698e-06 (gnomade_nfe)
+
+=== set aside by triage (all still in panel_annotated.tsv) ===
+        1  consequence class 'intronic'
+        1  gnomAD AF above --af-max 0.005
+  ClinVar lists pathogenic at these set-aside sites. Check each by hand:
+    chr17:59079879 T>C 0/1 TRIM37 splice_acceptor_variant AF=0.008868  (gnomAD AF above --af-max 0.005)
+```
+
+The two *TRIP13* alleles rank first. Their phase is unknown, so they are a possible compound
+heterozygote until parental or read-backed phase puts them in trans. The *CEP57* carrier comes
+second. The *TRIM37* allele, pathogenic in ClinVar but at 0.9% in Finnish gnomAD genomes, is set
+aside by the frequency cut-off and named; an intronic variant is set aside by its consequence;
+and a call that failed the caller's filter is skipped (`--keep-nonpass` reads it). Output from
+Ensembl release 116.
+
+Only variant sites (chromosome, position and alleles) are sent to the Ensembl REST API.
+Genotypes, depths and sample names stay on your machine, and the copy-number checks run
+offline. Check that your data-use terms allow sending variant sites before you run the gene
+check on patient data.
+
+The gene check needs GRCh38, the assembly the Ensembl REST service annotates, and stops on a
+GRCh37 VCF; lift such a VCF over first, for example with Picard `LiftoverVcf`. Contigs may be
+named with or without `chr`.
 
 Population frequency comes from gnomAD through Ensembl VEP (gnomAD v4.1 exomes and genomes in
 Ensembl release 116), never from `INFO/AF`. In GATK VCFs that field is a per-sample allele
@@ -155,8 +211,7 @@ damaging heterozygote is listed as `single het only`. Two heterozygous variants 
 phased on the same reads (the same PID) are labelled by their PGT: `compound het, trans` if
 they sit on different copies, `alleles in cis` if they sit on the same one, which scores like
 a single het. The two alleles of a `1/2` genotype are trans. Without phase information the
-label stays `possible compound het`. For a VCF without PGT and PID, put `.` in their place:
-`GENO='[\t%GT\t%AD\t%DP\t%GQ\t.\t.]\n'`.
+label stays `possible compound het`.
 
 Nothing leaves the ranking silently. The triage counts every variant it does not rank, by reason,
 and names any set-aside variant at a site ClinVar lists as pathogenic. An allele just above
@@ -167,7 +222,20 @@ and names any set-aside variant at a site ClinVar lists as pathogenic. An allele
 gene, outside the panel's 5 kb padding (Matsuura et al. 2006; Ochiai et al. 2014). Look beyond
 the panel before calling such a case unsolved.
 
-## 5. See what an ad-hoc filter script loses (about ten seconds, no data)
+The study extracted the panel's records with bcftools, and `--input` still reads that output.
+`--vcf` writes the same rows (checked in `tests/test_vcf_input.py`):
+
+```bash
+SITE='%CHROM\t%POS\t%REF\t%ALT\t%FILTER\t%QUAL'
+GENO='[\t%GT\t%AD\t%DP\t%GQ\t%PGT\t%PID]\n'
+bcftools query -s SAMPLE -R mva_panel.GRCh38.chr.bed -f "$SITE$GENO" sample.vcf.gz > variants.tsv
+python scripts/annotate_and_triage.py --input variants.tsv --bed mva_panel.GRCh38.chr.bed
+```
+
+With bcftools, use `mva_panel.GRCh38.nochr.bed` if your VCF names chromosomes without `chr`, and
+for a VCF without PGT and PID put `.` in their place: `GENO='[\t%GT\t%AD\t%DP\t%GQ\t.\t.]\n'`.
+
+## 5. See what an ad-hoc filter script loses (about 20 seconds, no data)
 
 ```bash
 python benchmarks/filter_check.py
@@ -195,9 +263,36 @@ variant only when a recorded frequency exceeds the cut-off, and slivar gives an 
 from gnomAD the value −1. The risk is in hand-written filters. `--refresh` rebuilds the
 snapshot from the current Ensembl release. Expected output: `results/filter_check.txt`.
 
+## Adapt it
+
+**Other genes.** Write one gene per line, followed by its tier (1, 2 or 3) if it should get the
+tier bonus, and build a panel from that file:
+
+```bash
+python scripts/make_panel_bed.py --genes my_genes.txt --build GRCh38 --out my_panel
+python scripts/annotate_and_triage.py --vcf sample.vcf.gz --bed my_panel.GRCh38.chr.bed
+```
+
+The triage takes its gene list and tiers from the BED's name column (`GENE|T1`), so the regions
+it reads and the genes it ranks always match. `--pad` sets the flank around each gene (default
+5 kb).
+
+**Cut-offs of the gene check.** `--af-max` sets the highest gnomAD frequency that counts as rare
+(default 0.005, for a severe recessive disorder; try 0.02 if nothing ranks), and
+`--keep-nonpass` keeps calls that failed the caller's filter. The ranking scores (homozygous
+100, compound heterozygous 80, single heterozygote 20, with bonuses for a truncating allele and
+for the tier) are in `scripts/annotate_and_triage.py`.
+
+**Thresholds of the copy-number checks.** They are constants at the top of the scripts:
+`TAIL_UP` (1.3), `DEPTH_FLAT` (0.95 to 1.05) and `MIN_HET` (100) in `scripts/aneu.py`, and the
+10 Mb bin (`BIN`) in both scanners. Both read biallelic PASS SNVs with GQ of at least 30, at
+depths of 10 to 300 (`aneu.py`) or 20 to 200 (`loh_scan.py`). The benchmark asserts the
+defaults, so run `python validate.py` after changing one: a check that fails shows what the
+change does to inputs of known composition.
+
 ## What the benchmarks do
 
-`validate.py` runs three tests on synthetic inputs, with the unmodified analysis code.
+`validate.py` runs four tests on synthetic inputs, with the unmodified analysis code.
 
 - **The benchmark** (`tests/test_discriminator.py`): six contigs of known composition: clean
   diploid, a 30% mosaic trisomy, mismapping with the same depth lift as the trisomy,
@@ -214,6 +309,11 @@ snapshot from the current Ensembl release. Expected output: `results/filter_chec
   replaced by fixed records so it runs offline; sites with z = 0 and the null E[z²] at even,
   odd and mixed depths; and the JSON outputs. 19 checks. Expected output:
   `results/edge_cases.txt`.
+- **The VCF input** (`tests/test_vcf_input.py`): the gene check reading a VCF directly. Rows
+  identical to `bcftools query` output, pinned for a trio VCF with missing values, phase fields,
+  several filters and a multiallelic record; sample choice in all three scripts; contig names;
+  the GRCh37 guard; the gene list from the BED; the demo genome end to end, offline; and that
+  only variant sites reach Ensembl. 11 checks. Expected output: `results/vcf_input.txt`.
 
 `benchmarks/filter_check.py` runs the gene-panel triage on synthetic genotypes built from public
 ClinVar alleles, as in section 5. It fails if the triage loses a genotype it should rank, drops a
@@ -290,10 +390,9 @@ research into this rare disease. We acknowledge their trust in making this Hacka
 ## Cite
 
 Cite the preprint (DOI to be added) and, for the code, the release you used, archived at Zenodo.
-The preprint used version 1.0.1,
-[doi:10.5281/zenodo.25147367](https://doi.org/10.5281/zenodo.25147367). To cite all versions, use
-[doi:10.5281/zenodo.25147366](https://doi.org/10.5281/zenodo.25147366), which resolves to the
-latest. `CITATION.cff` holds both citations.
+[doi:10.5281/zenodo.25147366](https://doi.org/10.5281/zenodo.25147366) cites all versions and
+resolves to the latest; each release has its own DOI on that page. `CITATION.cff` holds the
+citation.
 
 ## References
 

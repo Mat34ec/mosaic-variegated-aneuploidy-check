@@ -12,6 +12,11 @@ Usage:
     python make_panel_bed.py --build GRCh38
     python make_panel_bed.py --pad 10000
     python make_panel_bed.py --out mva_panel
+    python make_panel_bed.py --genes my_genes.txt --build GRCh38 --out my_panel
+
+A genes file has one gene per line, optionally followed by its tier (1, 2
+or 3); text after '#' is ignored. The tier goes into the BED name column
+(GENE|T1), where the triage reads the gene list and the tier bonus.
 
 Outputs per build:
     <out>.<build>.nochr.bed     e.g.  15  40159161  40212812  BUB1B|T1
@@ -97,13 +102,28 @@ def resolve(server, symbol):
     return None, None
 
 
-def build_panel(build, pad, out_prefix):
+def read_genes(path):
+    """A custom panel: [(symbol, tier)], tier 'T1'-'T3' or '' if none is given."""
+    genes = []
+    with open(path) as fh:
+        for line in fh:
+            f = line.split("#", 1)[0].split()
+            if not f:
+                continue
+            tier = f[1] if len(f) > 1 else ""
+            genes.append((f[0], f"T{tier}" if tier.isdigit() else tier))
+    if not genes:
+        sys.exit(f"{path}: no genes found")
+    return genes
+
+
+def build_panel(build, pad, out_prefix, panel=PANEL):
     server = SERVERS[build]
     rows, problems = [], []
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     print(f"\n=== {build} ===")
-    for symbol, tier in PANEL:
+    for symbol, tier in panel:
         rec, used = resolve(server, symbol)
         time.sleep(0.12)   # stay well under Ensembl's rate limit
 
@@ -157,8 +177,9 @@ def build_panel(build, pad, out_prefix):
         with open(path, "w") as fh:
             for r in rows:
                 contig = ("chr" + r["contig"]) if prefixed else r["contig"]
+                name = f"{r['symbol']}|{r['tier']}" if r["tier"] else r["symbol"]
                 fh.write(f"{contig}\t{r['start']}\t{r['end']}\t"
-                         f"{r['symbol']}|{r['tier']}\t0\t{r['strand']}\n")
+                         f"{name}\t0\t{r['strand']}\n")
         print(f"  wrote {path}")
 
     prov = f"{out_prefix}.{build}.provenance.tsv"
@@ -173,7 +194,7 @@ def build_panel(build, pad, out_prefix):
     print(f"  wrote {prov}")
 
     total_bp = sum(r["end"] - r["start"] for r in rows)
-    print(f"  {len(rows)}/{len(PANEL)} genes, {total_bp/1e6:.2f} Mb "
+    print(f"  {len(rows)}/{len(panel)} genes, {total_bp/1e6:.2f} Mb "
           f"({100*total_bp/3.1e9:.4f}% of the genome)")
 
     return problems
@@ -186,13 +207,17 @@ def main():
                     help="bp added either side of the gene body (default 5000, "
                          "catches promoter and UTR-proximal variants)")
     ap.add_argument("--out", default="mva_panel")
+    ap.add_argument("--genes", default=None,
+                    help="file of genes to use instead of the 12-gene MVA panel: one per "
+                         "line, optionally with a tier (1, 2 or 3)")
     args = ap.parse_args()
+    panel = read_genes(args.genes) if args.genes else PANEL
 
     builds = ["GRCh37", "GRCh38"] if args.build == "both" else [args.build]
 
     all_problems = []
     for b in builds:
-        all_problems += build_panel(b, args.pad, args.out)
+        all_problems += build_panel(b, args.pad, args.out, panel)
 
     if all_problems:
         print("\n!! review these before using the panel:")

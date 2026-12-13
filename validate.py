@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-One-command validation of the copy-number checks.
+One-command validation of the copy-number checks and the gene check.
 
     python validate.py
 
-Runs with **no real sample data and no API key**, in about 20 seconds.
+Runs with **no real sample data and no API key**, in about half a minute.
 
 1. The benchmark (tests/test_discriminator.py). Builds a synthetic VCF with
    six contigs of known composition, runs the unmodified analysis code from
@@ -20,9 +20,13 @@ Runs with **no real sample data and no API key**, in about 20 seconds.
    answer is known by hand: indel frequencies, multiallelic records and
    phase in the triage (with fixed VEP records, offline), z = 0 and the
    null E[z^2] in loh_scan.py, and the JSON outputs. 19 checks.
+4. The VCF input (tests/test_vcf_input.py). The gene check reading a VCF
+   directly: rows identical to bcftools query, sample choice, contig names,
+   the GRCh37 guard, the gene list from the BED, and the demo genome
+   (tests/demo.vcf.gz, written here) end to end, offline. 11 checks.
 
 Saved output: results/discriminator_validation.txt,
-results/mosaic_sweep.txt and results/edge_cases.txt.
+results/mosaic_sweep.txt, results/edge_cases.txt and results/vcf_input.txt.
 
 Requires only pysam and numpy:
 
@@ -59,10 +63,12 @@ def do_validate():
         print(f"Missing: {', '.join(missing)}\n  pip install {' '.join(missing)}")
         return 1
     bad = 0
-    for test in ("test_discriminator.py", "test_sweep.py", "test_edge_cases.py"):
+    for test in ("test_discriminator.py", "test_sweep.py", "test_edge_cases.py",
+                 "test_vcf_input.py"):
         bad += run([sys.executable, os.path.join(HERE, "tests", test)]) != 0
         print(flush=True)
-    print("validation " + ("FAILED" if bad else "passed: benchmark, sweep and edge cases"))
+    print("validation " + ("FAILED" if bad else
+                           "passed: benchmark, sweep, edge cases and VCF input"))
     return 1 if bad else 0
 
 
@@ -76,6 +82,7 @@ def do_clean():
     gone = []
     for p in ("tests/synthetic.vcf.gz", "tests/synthetic.vcf.gz.tbi",
               "tests/sweep.vcf.gz", "tests/sweep.vcf.gz.tbi",
+              "tests/demo.vcf.gz", "tests/demo.vcf.gz.tbi",
               "aneu_parts.json", "loh_bins.json"):
         f = os.path.join(HERE, p)
         if os.path.exists(f):

@@ -122,7 +122,7 @@ def run_triage():
         sent.extend(variants)
         return [RECS[v] for v in variants if v in RECS]
 
-    real_post, real_sleep = AT.vep_post, AT.time.sleep
+    real_post, real_sleep, real_release = AT.vep_post, AT.time.sleep, AT.ensembl_release
     old_argv, old_cwd = sys.argv, os.getcwd()
     buf = io.StringIO()
     with tempfile.TemporaryDirectory() as tmp:
@@ -130,6 +130,7 @@ def run_triage():
         with open(path, "w") as fh:
             fh.write("\n".join(LINES) + "\n")
         AT.vep_post, AT.time.sleep = fake_post, (lambda s: None)
+        AT.ensembl_release = lambda: ""
         sys.argv = ["annotate_and_triage.py", "--input", path]
         os.chdir(tmp)
         try:
@@ -141,6 +142,7 @@ def run_triage():
             os.chdir(old_cwd)
             sys.argv = old_argv
             AT.vep_post, AT.time.sleep = real_post, real_sleep
+            AT.ensembl_release = real_release
     return ann, cand, buf.getvalue(), sent
 
 

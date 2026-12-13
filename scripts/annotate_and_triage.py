@@ -3,9 +3,15 @@
 Annotate panel variants via Ensembl VEP REST, then triage for a recessive
 two-hit pattern.
 
-Input:  panel_variants.tsv  (from bcftools query, see README block below)
-Output: panel_annotated.tsv  every variant with consequence + population AF
+Input:  a bgzipped, indexed VCF (--vcf), read inside the panel BED, or the
+        output of the bcftools query in the README (--input)
+Output: panel_variants.tsv   the panel's records for the sample (--vcf only)
+        panel_annotated.tsv  every variant with consequence + population AF
         candidates.tsv       genes showing a plausible recessive pattern
+        triage_provenance.tsv  input, sample, panel, Ensembl release, options
+
+Only variant sites (chromosome, position, REF, ALT) are sent to the Ensembl
+REST API. Genotypes, depths and sample names stay on this machine.
 
 Design notes that matter for correctness:
   * INFO/AF in the source VCF is per-sample allele fraction, NOT population
@@ -31,22 +37,37 @@ Design notes that matter for correctness:
     rank is counted by reason, and any set-aside variant at a site ClinVar
     lists as pathogenic is named in the output.
 
+  * The gene list and tiers come from the panel BED (column 4, GENE|TIER, as
+    make_panel_bed.py writes it), so a custom panel is one file. Without a
+    BED (--input alone) the built-in 12-gene panel is used.
+
 Usage:
-    python3 annotate_and_triage.py
-    python3 annotate_and_triage.py --af-max 0.001 --keep-nonpass
-    python3 annotate_and_triage.py --minimal      # if rich plugins 400
+    python validate.py --panel     # once: mva_panel.GRCh38.chr.bed from Ensembl
+    python scripts/annotate_and_triage.py --vcf sample.vcf.gz
+    python scripts/annotate_and_triage.py --vcf trio.vcf.gz --sample CHILD
+    python scripts/annotate_and_triage.py --vcf sample.vcf.gz --af-max 0.001 --keep-nonpass
+    python scripts/annotate_and_triage.py --input variants.tsv   # bcftools query output
+    python scripts/annotate_and_triage.py --minimal ...          # if rich plugins 400
 """
 
 import argparse
 import json
+import os
 import sys
 import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
+from datetime import datetime, timezone
 
 REST = "https://rest.ensembl.org"
 BATCH = 200
+DEFAULT_BED = "mva_panel.GRCh38.chr.bed"   # written by: python validate.py --panel
+PLUGINS_DROPPED = False                    # set if VEP rejected the plugin options
+
+# The length of chr1 in the VCF header tells the assembly. VEP REST at
+# rest.ensembl.org annotates GRCh38 positions only.
+CHR1_LENGTH = {248956422: "GRCh38", 249250621: "GRCh37"}
 
 PANEL_TIER = {
     "BUB1B": "T1", "CEP57": "T1", "TRIP13": "T1", "CENATAC": "T1",
@@ -55,6 +76,9 @@ PANEL_TIER = {
     "MAD2L1BP": "T2", "BUB1": "T2", "CEP192": "T2",
     "TRIM37": "T3", "BUB3": "T3",
 }
+
+# Symbols these genes had before HGNC renamed them, which VEP may still report.
+OLD_SYMBOLS = {"CENATAC": ("CCDC84",), "SLF2": ("FAM178A",)}
 
 TRUNCATING = {
     "transcript_ablation", "stop_gained", "frameshift_variant",
@@ -83,6 +107,7 @@ def severity_rank(consequences):
 
 def vep_post(variants, rich=True, retries=4):
     """POST a batch of 'CHROM POS . REF ALT . . .' strings to VEP REST."""
+    global PLUGINS_DROPPED
     params = {
         "hgvs": 1, "canonical": 1, "mane": 1, "numbers": 1,
         "variant_class": 1, "domains": 1,
@@ -107,6 +132,7 @@ def vep_post(variants, rich=True, retries=4):
             if e.code == 400 and rich:
                 print("  rich plugin options rejected, falling back to minimal",
                       file=sys.stderr)
+                PLUGINS_DROPPED = True
                 return vep_post(variants, rich=False, retries=retries)
             if e.code in (429, 503, 504):
                 wait = 3 * (attempt + 1)
@@ -122,6 +148,153 @@ def vep_post(variants, rich=True, retries=4):
                 raise
             time.sleep(3 * (attempt + 1))
     return []
+
+
+def ensembl_release():
+    """The Ensembl release behind the REST server, for the record; '' if unreadable."""
+    req = urllib.request.Request(f"{REST}/info/data",
+                                 headers={"Content-Type": "application/json",
+                                          "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return str(json.loads(resp.read().decode())["releases"][0])
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return ""
+
+
+# ---- reading the panel and the VCF ------------------------------------------
+
+def read_bed(path):
+    """Regions and gene list of a panel BED. Column 4 is GENE|TIER, as
+    make_panel_bed.py writes it (a tier of 1, 2 or 3 also reads as T1, T2, T3).
+    Returns ([(contig, start, end), ...], {gene: tier}), with old symbols of
+    renamed genes added under the same tier."""
+    regions, panel = [], {}
+    with open(path) as fh:
+        for line in fh:
+            f = line.split()
+            if not f or f[0].startswith(("#", "track", "browser")):
+                continue
+            regions.append((f[0], int(f[1]), int(f[2])))
+            if len(f) > 3 and f[3] != ".":
+                gene, _, tier = f[3].partition("|")
+                panel[gene] = f"T{tier}" if tier.isdigit() else tier
+    if not panel:
+        sys.exit(f"{path}: no gene names in column 4. The triage takes its gene list "
+                 "from there, as GENE|TIER (make_panel_bed.py writes them).")
+    for gene, olds in OLD_SYMBOLS.items():
+        for old in olds:
+            if gene in panel:
+                panel.setdefault(old, panel[gene])
+    return regions, panel
+
+
+def vcf_assembly(vf):
+    """GRCh38 or GRCh37 from the length of chr1 in the VCF header; '' if absent."""
+    for name in ("chr1", "1"):
+        if name in vf.header.contigs:
+            length = vf.header.contigs[name].length
+            if length:
+                return CHR1_LENGTH.get(length, f"an assembly with chr1 of {length:,} bp")
+    return ""
+
+
+def pick_sample(vf, wanted=None):
+    """The sample to analyse: the one named, or the only one in the VCF."""
+    samples = list(vf.header.samples)
+    if wanted:
+        if wanted not in samples:
+            sys.exit(f"--sample {wanted}: not in the VCF, whose samples are "
+                     + ", ".join(samples))
+        return wanted
+    if len(samples) == 1:
+        return samples[0]
+    if not samples:
+        sys.exit("the VCF has no sample columns")
+    shown = ", ".join(samples[:6]) + (", ..." if len(samples) > 6 else "")
+    sys.exit(f"the VCF has {len(samples)} samples ({shown}). "
+             "Name the one to analyse with --sample.")
+
+
+def fmt(value):
+    """A FORMAT value as bcftools query prints it: '.' if missing, vectors joined by ','."""
+    if value is None:
+        return "."
+    if isinstance(value, tuple):
+        if all(v is None for v in value):
+            return "."
+        return ",".join("." if v is None else str(v) for v in value)
+    return str(value)
+
+
+def query_row(rec, sample):
+    """One record as the README's bcftools query writes it (12 columns)."""
+    call = rec.samples[sample]
+
+    def get(key):
+        try:
+            return call[key]
+        except KeyError:      # tag not defined in this VCF's header
+            return None
+
+    gt = get("GT")
+    if not gt:
+        gt_s = "."
+    else:
+        gt_s = ("|" if call.phased else "/").join(
+            "." if a is None else str(a) for a in gt)
+    filters = list(rec.filter.keys())
+    return "\t".join([
+        rec.chrom, str(rec.pos), rec.ref, ",".join(rec.alts) if rec.alts else ".",
+        ";".join(filters) if filters else ".",
+        "." if rec.qual is None else format(rec.qual, "g"),
+        gt_s, fmt(get("AD")), fmt(get("DP")), fmt(get("GQ")),
+        fmt(get("PGT")), fmt(get("PID")),
+    ])
+
+
+def extract(vf, regions, sample, out_path):
+    """Write the sample's records inside the regions, in VCF order, as the README's
+    bcftools query does. Contig names are matched with or without 'chr'.
+    Returns (records written, BED contigs missing from the VCF)."""
+    names = set(vf.header.contigs)
+    try:
+        names |= set(vf.index.keys())
+    except (AttributeError, TypeError, ValueError):
+        pass
+
+    def in_vcf(contig):
+        for c in (contig, contig[3:] if contig.startswith("chr") else "chr" + contig):
+            if c in names:
+                return c
+        return None
+
+    spans, missing = defaultdict(list), []
+    for contig, start, end in regions:
+        c = in_vcf(contig)
+        if c is None:
+            missing.append(contig)
+        else:
+            spans[c].append((start, end))
+    order = {c: i for i, c in enumerate(vf.header.contigs)}
+    n = 0
+    with open(out_path, "w") as out:
+        for c in sorted(spans, key=lambda x: (order.get(x, len(order)), x)):
+            merged = []
+            for start, end in sorted(spans[c]):
+                if merged and start <= merged[-1][1]:
+                    merged[-1][1] = max(merged[-1][1], end)
+                else:
+                    merged.append([start, end])
+            prev_end = -1
+            for start, end in merged:
+                for rec in vf.fetch(c, start, end):
+                    if rec.start < prev_end:     # also overlaps the previous region
+                        continue
+                    out.write(query_row(rec, sample) + "\n")
+                    n += 1
+                prev_end = end
+    return n, sorted(set(missing))
 
 
 def max_gnomad_af(colocated, alt):
@@ -178,13 +351,13 @@ def rsid(colocated):
     return ""
 
 
-def pick_consequence(rec):
-    """Best transcript consequence restricted to panel genes.
-
-    Prefers MANE Select, then Ensembl canonical, then most severe.
+def pick_consequence(rec, panel=None):
+    """Best transcript consequence restricted to panel genes (default: the
+    built-in panel). Prefers MANE Select, then Ensembl canonical, then most severe.
     """
+    panel = PANEL_TIER if panel is None else panel
     tcs = [t for t in rec.get("transcript_consequences", [])
-           if t.get("gene_symbol") in PANEL_TIER]
+           if t.get("gene_symbol") in panel]
     if not tcs:
         return None
 
@@ -291,8 +464,19 @@ def gene_phase(hets):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--input", default="panel_variants.tsv")
+    ap = argparse.ArgumentParser(
+        description="Gene check: annotate the panel's variants with Ensembl VEP and "
+                    "rank genes under both recessive models.")
+    ap.add_argument("--vcf", help="bgzipped, indexed VCF (GRCh38); the panel's records "
+                                  "are read from it directly")
+    ap.add_argument("--sample", help="the sample to analyse, if the VCF has several")
+    ap.add_argument("--bed", help=f"panel BED with GENE|TIER in column 4 (default with "
+                                  f"--vcf: {DEFAULT_BED}, from python validate.py --panel)")
+    ap.add_argument("--input", help="instead of --vcf, the 12-column output of the "
+                                    "bcftools query in the README "
+                                    "(default: panel_variants.tsv)")
+    ap.add_argument("--out-dir", default=".",
+                    help="folder for the output files (default: the current folder)")
     ap.add_argument("--af-max", type=float, default=0.005,
                     help="max gnomAD popmax AF to call a variant rare "
                          "(default 0.005; severe recessive disease)")
@@ -301,9 +485,52 @@ def main():
     ap.add_argument("--minimal", action="store_true",
                     help="skip AlphaMissense/CADD/LOEUF plugin options")
     args = ap.parse_args()
+    if args.vcf and args.input:
+        sys.exit("give --vcf or --input, not both")
+    global PLUGINS_DROPPED
+    PLUGINS_DROPPED = False
+    os.makedirs(args.out_dir, exist_ok=True)
 
-    rows, skipped = load_variants(args.input, args.keep_nonpass)
-    print(f"loaded {len(rows)} carried variants from {args.input}")
+    def out(name):
+        return os.path.normpath(os.path.join(args.out_dir, name))
+
+    panel, sample, bed = PANEL_TIER, "", args.bed
+    if args.vcf:
+        bed = bed or DEFAULT_BED
+        if not os.path.exists(bed):
+            sys.exit(f"no panel BED at {bed}. Build it with 'python validate.py --panel' "
+                     "(needs network), or pass --bed.")
+    if bed:
+        if "GRCh37" in os.path.basename(bed):
+            sys.exit(f"{bed} is a GRCh37 panel. The gene check annotates GRCh38 "
+                     "positions; use the GRCh38 BED and a GRCh38 VCF.")
+        regions, panel = read_bed(bed)
+    if args.vcf:
+        import pysam
+        vf = pysam.VariantFile(args.vcf)
+        assembly = vcf_assembly(vf)
+        if assembly and assembly != "GRCh38":
+            sys.exit(f"{args.vcf} is on {assembly}. The gene check annotates GRCh38 "
+                     "positions through rest.ensembl.org, so lift the VCF over to GRCh38 "
+                     "first. The copy-number checks (aneu.py, loh_scan.py) work on "
+                     "either assembly.")
+        if not assembly:
+            print("note: the VCF header gives no length for chr1, so the assembly was "
+                  "not checked. The gene check assumes GRCh38.")
+        sample = pick_sample(vf, args.sample)
+        input_path = out("panel_variants.tsv")
+        n, missing = extract(vf, regions, sample, input_path)
+        if len(missing) == len({r[0] for r in regions}):
+            sys.exit(f"none of the panel's contigs ({', '.join(missing)}) is in "
+                     f"{args.vcf}. Check that the VCF and the BED share an assembly.")
+        print(f"read {n} records of sample {sample} inside {bed} from {args.vcf}"
+              + (f"; contigs not in the VCF: {', '.join(missing)}" if missing else ""))
+        print(f"wrote {input_path}")
+    else:
+        input_path = args.input or "panel_variants.tsv"
+
+    rows, skipped = load_variants(input_path, args.keep_nonpass)
+    print(f"loaded {len(rows)} carried variants from {input_path}")
     n_multi = sum(r["multiallelic"] for r in rows)
     if n_multi:
         print(f"  {n_multi} of them come from multiallelic records, one row per allele")
@@ -316,6 +543,9 @@ def main():
     for r in rows:
         r["vep_in"] = f"{r['chrom']} {r['pos']} . {r['ref']} {r['alt']} . . ."
 
+    release = ensembl_release()
+    print(f"Ensembl release {release} ({REST})" if release else
+          f"Ensembl release not read ({REST}/info/data did not answer)")
     annotations = {}
     batches = [rows[i:i + BATCH] for i in range(0, len(rows), BATCH)]
     print(f"annotating in {len(batches)} VEP batches")
@@ -336,7 +566,7 @@ def main():
             out_rows.append(r)
             continue
 
-        tc = pick_consequence(rec)
+        tc = pick_consequence(rec, panel)
         col = rec.get("colocated_variants")
         af, af_pop = max_gnomad_af(col, vep_allele(rec, r["alt"]))
 
@@ -348,7 +578,7 @@ def main():
             gene = tc.get("gene_symbol", "")
             r.update(
                 gene=gene,
-                tier=PANEL_TIER.get(gene, ""),
+                tier=panel.get(gene, ""),
                 consequence=",".join(terms),
                 klass=classify(terms),
                 hgvsc=tc.get("hgvsc", ""),
@@ -366,11 +596,11 @@ def main():
             "hgvsc", "hgvsp", "gt", "af", "af_pop", "clinvar", "rs",
             "cadd", "am", "loeuf", "filter", "qual", "ad", "dp", "gq",
             "pgt", "pid", "mane"]
-    with open("panel_annotated.tsv", "w") as fh:
+    with open(out("panel_annotated.tsv"), "w") as fh:
         fh.write("\t".join(cols) + "\n")
         for r in out_rows:
             fh.write("\t".join(str(r.get(c, "")) for c in cols) + "\n")
-    print(f"\nwrote panel_annotated.tsv ({len(out_rows)} variants)")
+    print(f"\nwrote {out('panel_annotated.tsv')} ({len(out_rows)} variants)")
 
     # ---- triage -------------------------------------------------------
     DAMAGING = {"truncating", "missense", "splice_region"}
@@ -419,7 +649,7 @@ def main():
 
     candidates.sort(reverse=True, key=lambda x: x[0])
 
-    with open("candidates.tsv", "w") as fh:
+    with open(out("candidates.tsv"), "w") as fh:
         fh.write("score\tgene\ttier\tmodel\tn_rare_damaging\tdetail\n")
         for score, gene, model, vs in candidates:
             detail = "; ".join(
@@ -429,7 +659,29 @@ def main():
             )
             fh.write(f"{score}\t{gene}\t{vs[0]['tier']}\t{model}\t{len(vs)}\t{detail}\n")
 
-    print("wrote candidates.tsv\n")
+    # what a methods section needs to say about this run
+    old = {o for olds in OLD_SYMBOLS.values() for o in olds}
+    prov = [
+        ("run_utc", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")),
+        ("input", args.vcf or input_path),
+        ("sample", sample or "as extracted"),
+        ("panel", bed or "built-in 12-gene panel"),
+        ("genes", ",".join(f"{g}|{t}" if t else g for g, t in panel.items() if g not in old)),
+        ("ensembl_rest", REST),
+        ("ensembl_release", release or "not read"),
+        ("vep_plugins", "none (--minimal)" if args.minimal else
+         "AlphaMissense, CADD, LOEUF; rejected by the server for at least one batch, "
+         "which was annotated without them" if PLUGINS_DROPPED else
+         "AlphaMissense, CADD, LOEUF"),
+        ("af_max", f"{args.af_max:g}"),
+        ("keep_nonpass", "yes" if args.keep_nonpass else "no"),
+        ("variants_annotated", str(len(out_rows))),
+        ("candidate_genes", str(len(candidates))),
+    ]
+    with open(out("triage_provenance.tsv"), "w") as fh:
+        fh.write("".join(f"{k}\t{v}\n" for k, v in prov))
+
+    print(f"wrote {out('candidates.tsv')} and {out('triage_provenance.tsv')}\n")
     print("=== triage ===")
     if not candidates:
         print("NO candidate gene met the recessive pattern.")

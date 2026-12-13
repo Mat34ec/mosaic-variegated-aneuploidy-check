@@ -7,24 +7,22 @@ authors:
     affiliation: "Independent Researcher, Milan, Italy"
     orcid: "https://orcid.org/0009-0002-4444-5282"
 abstract: >-
-  Two checks for a suspected case of mosaic variegated aneuploidy (MVA), run on one
-  single-sample whole-genome VCF. An allele-balance symmetry test tells a mosaic chromosome
+  Two checks for a suspected case of mosaic variegated aneuploidy (MVA), run on the calls
+  of one sample in a whole-genome VCF. An allele-balance symmetry test tells a mosaic chromosome
   gain or loss from reads mismapped from a paralogue, and a 12-gene MVA panel led by BUB1B,
   CEP57 and TRIP13 is analysed exhaustively under both recessive models, with every variant
   it does not rank counted and, if ClinVar calls it pathogenic, named. The synthetic
   benchmark, the mosaic-fraction sweep, the edge-case tests and the ClinVar filter check
-  reproduce the preprint's numbers without patient data.
+  reproduce the preprint's numbers without patient data, and a demo genome built from public
+  ClinVar alleles shows the gene check end to end.
 license: MIT
-version: "1.0.1"
+version: "1.1.0"
 date-released: "2026-12-13"
 doi: "10.5281/zenodo.25147366"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.25147366"
     description: "All versions; resolves to the latest release."
-  - type: doi
-    value: "10.5281/zenodo.25147367"
-    description: "Version 1.0.1, the release behind the preprint."
 repository-code: "https://github.com/Mat34ec/mosaic-variegated-aneuploidy-check"
 keywords:
   - mosaic variegated aneuploidy

@@ -297,13 +297,14 @@ def upstream_keep(recipe, v):
 
 @contextlib.contextmanager
 def cached_vep(recs):
-    real_post, real_sleep = AT.vep_post, AT.time.sleep
+    real_post, real_sleep, real_release = AT.vep_post, AT.time.sleep, AT.ensembl_release
     AT.vep_post = lambda variants, rich=True, retries=4: [recs[x] for x in variants if x in recs]
     AT.time.sleep = lambda s: None
+    AT.ensembl_release = lambda: ""            # offline: the snapshot records its release
     try:
         yield
     finally:
-        AT.vep_post, AT.time.sleep = real_post, real_sleep
+        AT.vep_post, AT.time.sleep, AT.ensembl_release = real_post, real_sleep, real_release
 
 
 def run_triage(lines, workdir):

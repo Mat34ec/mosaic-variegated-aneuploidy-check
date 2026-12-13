@@ -1,0 +1,24 @@
+  [PASS] records are written as bcftools query writes them
+         24 of 24 rows match bcftools 1.19 for MOM, CHILD and DAD
+  [PASS] a VCF with several samples needs --sample, which picks that sample
+         without --sample: 'the VCF has 3 samples (MOM, CHILD, DAD). Name the one to analyse with --sample.'
+  [PASS] both scanners need --sample on a VCF with several samples
+         aneu.py: exit 1 without, 0 with --sample CHILD, loh_scan.py: exit 1 without, 0 with --sample CHILD
+  [PASS] contigs match with or without 'chr'; each record is read once
+         5 rows (expected 5, as bcftools -R gives), contigs not in the VCF: ['chr17']
+  [PASS] a GRCh37 VCF or a GRCh37 panel BED is refused
+         VCF with chr1 of 249,250,621 bp and a BED named GRCh37 both stop the run
+  [PASS] the gene list and tiers come from the BED
+         12-gene BED gives the built-in panel (14 symbols with CCDC84 and FAM178A); custom BED gives {'CDC20': 'T3', 'KNL1': ''}
+  [PASS] the demo genome ranks the TRIP13 pair first and the CEP57 carrier second
+         TRIP13 80 + 20 (truncating) + 2 (hets) + 15 (tier 1) = 117; CEP57 20 + 10 + 15 = 45; got 117 TRIP13 T1 possible compound het; 45 CEP57 T1 single het only
+  [PASS] the demo's set-aside variants are counted and the ClinVar one is named
+         LowQual skipped, intronic and AF 0.009 set aside, TRIM37 named by ClinVar
+  [PASS] --keep-nonpass reads the LowQual record, which is then set aside as intronic
+         variants annotated 5 without, 6 with --keep-nonpass
+  [PASS] the provenance file records sample, panel, release and options
+         sample DEMO, Ensembl release 116, 12 genes from the BED, af_max 0.005
+  [PASS] only variant sites are sent to Ensembl, never genotypes or sample names
+         5 lines sent, each 'CHROM POS . REF ALT . . .', e.g. 'chr5 901414 . G A . . .'
+
+all 11 VCF-input checks passed

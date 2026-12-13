@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
 Per-chromosome test for mosaic aneuploidy, from depth and allele balance
-jointly, using one single-sample VCF.
+jointly, for one sample of a VCF.
 
     python scripts/aneu.py --vcf sample.vcf.gz             # chr1-22, X, Y
     python scripts/aneu.py --vcf sample.vcf.gz chr7 chr8   # chosen contigs
+    python scripts/aneu.py --vcf trio.vcf.gz --sample CHILD  # one of several samples
 
 Chromosome is the unit. Aneuploidy in MVA is characteristically
 whole-chromosome, and a genome-wide test would dilute a single-chromosome
@@ -152,9 +153,26 @@ def summarize(acc):
     }
 
 
-def run(chroms, vcf):
+def pick_sample(v, wanted=None):
+    """The sample to analyse: the one named, or the only one in the VCF."""
+    samples = list(v.header.samples)
+    if wanted:
+        if wanted not in samples:
+            raise SystemExit(f"--sample {wanted}: not in the VCF, whose samples are "
+                             + ", ".join(samples))
+        return wanted
+    if len(samples) == 1:
+        return samples[0]
+    if not samples:
+        raise SystemExit("the VCF has no sample columns")
+    shown = ", ".join(samples[:6]) + (", ..." if len(samples) > 6 else "")
+    raise SystemExit(f"the VCF has {len(samples)} samples ({shown}). "
+                     "Name the one to analyse with --sample.")
+
+
+def run(chroms, vcf, sample=None):
     v = pysam.VariantFile(vcf)
-    s = list(v.header.samples)[0]
+    s = pick_sample(v, sample)
     out = {}
     for c in chroms:
         whole, bins = blank(), {}
@@ -277,6 +295,8 @@ if __name__ == "__main__":
     ap.add_argument("chroms", nargs="*",
                     help="contigs to scan (default: chr1-22, X and Y)")
     ap.add_argument("--vcf", default=None, help="VCF path (else $MVA_VCF)")
+    ap.add_argument("--sample", default=None,
+                    help="the sample to analyse, if the VCF has several (e.g. a trio)")
     ap.add_argument("--out", default=None, help="JSON output (default aneu_parts.json)")
     ap.add_argument("--append", action="store_true",
                     help="add to an existing JSON instead of replacing it, for runs on the "
@@ -286,7 +306,7 @@ if __name__ == "__main__":
                          "(default: median of the scanned autosomes)")
     args = ap.parse_args()
     vcf = resolve_vcf(args.vcf)
-    res = run(args.chroms or default_contigs(vcf), vcf)
+    res = run(args.chroms or default_contigs(vcf), vcf, args.sample)
     report(res, args.baseline.split(",") if args.baseline else None)
     path = args.out or "aneu_parts.json"
     allres = {}
