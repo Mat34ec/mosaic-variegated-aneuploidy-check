@@ -252,7 +252,7 @@ original hackathon submission,
 | Table 2, saturation scoring | hackathon repo `scripts/atlas_percentile.py`, `scripts/atlas_context_scan.py`, `scripts/check_context_hits.py` | needs an AlphaGenome API key |
 | Table 2, runs of homozygosity | not saved as a script | |
 | Table 2, depth and heterozygosity | hackathon repo `scripts/panel_cnv_pgx.py` | per-gene depth from called sites in the VCF |
-| Table 2, codon check | public sequence, no script needed | `curl 'https://rest.ensembl.org/sequence/region/human/15:40209700..40209702:1?content-type=text/plain'` returns `TTA` |
+| Table 2, codon check | public sequence, no script needed | the reference codon, read from GRCh38 through the Ensembl REST sequence endpoint |
 
 ## Limits
 
