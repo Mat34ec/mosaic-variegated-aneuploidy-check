@@ -34,19 +34,32 @@ The direction of the allele-balance shift can:
 hi/lo = P(AB > 0.60) / P(AB < 0.40)      near 1: real change      well below 1: mismapping
 ```
 
-## 1. Check that it works (about half a minute, no data)
+## 1. Set up and check that it works (a few minutes, no data)
+
+You need git and Python 3.11, 3.12 or 3.13, on Linux or macOS. On Windows, use WSL (Ubuntu):
+pysam, which reads the VCF, does not install on native Windows.
 
 ```bash
+python3 --version                  # 3.11, 3.12 or 3.13
 git clone https://github.com/Mat34ec/mosaic-variegated-aneuploidy-check
 cd mosaic-variegated-aneuploidy-check
-pip install -r requirements.txt
-python validate.py
+python3 -m venv .venv              # a separate Python environment for this tool
+source .venv/bin/activate          # again in each new terminal
+pip install -r requirements.txt    # pysam, NumPy and Matplotlib, at the tested versions
+python validate.py                 # about half a minute
 ```
 
 The last line should read `validation passed: benchmark, sweep, edge cases and VCF input`.
-Tested with Python 3.11 to 3.13 on Linux and macOS, with the exact versions in
-`requirements.txt`. On Windows, use WSL: pysam, which reads the VCF, does not install on native
-Windows.
+
+- **Another Python version:** install Python 3.12 (from python.org, with
+  `brew install python@3.12` on macOS, or with conda as below) and write `python3.12` in place
+  of `python3`.
+- **Ubuntu or WSL:** if `python3 -m venv` fails, run `sudo apt install python3-venv` first.
+- **conda:** replace the two `.venv` lines with `conda create -n mva python=3.12` and
+  `conda activate mva`.
+
+The copy-number checks then run offline. The gene check also needs internet access, to reach
+the Ensembl REST API.
 
 ## Your own genome, in four commands
 
