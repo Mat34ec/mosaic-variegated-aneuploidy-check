@@ -15,9 +15,12 @@ whole-genome VCF you already have:
 
 It needs one sample's calls: no matched normal, no parents, no reference panel. It is a
 first-line analysis, meant to run before or alongside dedicated copy-number callers, not to
-replace them. For research, not for diagnosis. This is the code of the preprint *Finding the
-genetic cause of mosaic variegated aneuploidy in a single whole genome* (see
-[Paper to code](#paper-to-code)).
+replace them. This is the code of the preprint *Finding the genetic cause of mosaic variegated
+aneuploidy in a single whole genome* (see [Paper to code](#paper-to-code)).
+
+> **Research use only.** This workflow has not been clinically validated. Its results are meant
+> to support expert review, and any finding needs confirmation in an accredited clinical
+> laboratory.
 
 ## Why MVA needs this
 

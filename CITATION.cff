@@ -14,7 +14,8 @@ abstract: >-
   it does not rank counted and, if ClinVar calls it pathogenic, named. The synthetic
   benchmark, the mosaic-fraction sweep, the edge-case tests and the ClinVar filter check
   reproduce the preprint's numbers without patient data, and a demo genome built from public
-  ClinVar alleles shows the gene check end to end.
+  ClinVar alleles shows the gene check end to end. The workflow is a research tool and has
+  not been clinically validated.
 license: MIT
 version: "1.1.0"
 date-released: "2026-12-13"
