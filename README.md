@@ -1,6 +1,7 @@
 # Mosaic variegated aneuploidy check
 
 [![validate](https://github.com/Mat34ec/mosaic-variegated-aneuploidy-check/actions/workflows/validate.yml/badge.svg)](https://github.com/Mat34ec/mosaic-variegated-aneuploidy-check/actions/workflows/validate.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25147366.svg)](https://doi.org/10.5281/zenodo.25147366)
 
 Two checks for a suspected case of **mosaic variegated aneuploidy (MVA)**, run on the
 whole-genome VCF you already have:
@@ -288,8 +289,11 @@ research into this rare disease. We acknowledge their trust in making this Hacka
 
 ## Cite
 
-Cite the preprint (DOI to be added) and, for the code, the release of this repository archived
-at Zenodo (DOI to be added). `CITATION.cff` holds both.
+Cite the preprint (DOI to be added) and, for the code, the release you used, archived at Zenodo.
+The preprint used version 1.0.1,
+[doi:10.5281/zenodo.25147367](https://doi.org/10.5281/zenodo.25147367). To cite all versions, use
+[doi:10.5281/zenodo.25147366](https://doi.org/10.5281/zenodo.25147366), which resolves to the
+latest. `CITATION.cff` holds both citations.
 
 ## References
 
