@@ -74,7 +74,7 @@ the Ensembl REST API.
 
 ```bash
 python scripts/aneu.py --vcf sample.vcf.gz                  # copy number, per chromosome
-python scripts/loh_scan.py --vcf sample.vcf.gz              # the depth-proof confirmation
+python scripts/loh_scan.py --vcf sample.vcf.gz              # LOH, and a depth-independent check
 python validate.py --panel                                  # once: the gene panel, from Ensembl
 python scripts/annotate_and_triage.py --vcf sample.vcf.gz   # the known MVA genes
 ```
@@ -107,11 +107,12 @@ chrLOSS       4,000     0.611        0.841    0.218    0.220   1.01  both tails 
 chrLOWDP      4,000     0.625        0.500    0.157    0.153   0.97  both tails up, depth down: loss?
 ```
 
-GAIN and MAP have the same depth. They are 49-fold apart on hi/lo. LOWDP is a diploid contig
-at half depth, and its flag is wrong on purpose: the fixed 0.40 and 0.60 windows catch more
-sites when depth falls, from binomial spread alone. The second check below is scaled by depth
-and is not fooled (section 3). HEMI is a one-copy contig: it has no heterozygous calls and so
-no tails, and what marks it is a depth ratio of 0.50 with `het_frac` at zero.
+GAIN and MAP have the same depth. They are 49-fold apart on hi/lo. LOWDP, a diploid contig at
+half depth, is wrongly flagged as a loss, and it is in the benchmark to show this: the fixed
+0.40 and 0.60 windows catch more sites when depth falls, from binomial spread alone. The second
+check below is scaled by depth and is not fooled (section 3). HEMI is a one-copy contig: it has
+no heterozygous calls and so no tails, and what marks it is a depth ratio of 0.50 with
+`het_frac` at zero.
 
 ## 3. Read the flag
 
@@ -141,7 +142,7 @@ same error to split its allele-balance peak. The sweep in `validate.py` measures
 on cells stays the reference test. What the table does reliably is stop mismapping from passing
 as aneuploidy, and show clones big enough to see.
 
-### Second check: subclonal LOH, and a depth-proof confirmation
+### Second check: subclonal LOH, and a depth-independent confirmation
 
 ```bash
 python scripts/loh_scan.py --vcf sample.vcf.gz
@@ -222,22 +223,18 @@ GRCh37 VCF; lift such a VCF over first, for example with Picard `LiftoverVcf`. C
 named with or without `chr`.
 
 Population frequency comes from gnomAD through Ensembl VEP (gnomAD v4.1 exomes and genomes in
-Ensembl release 116), never from `INFO/AF`. In GATK VCFs that field is a per-sample allele
-fraction, and filtering on it can delete the causal alleles. The frequency is read under the
+Ensembl release 116), never from `INFO/AF`. In a single-sample GATK VCF that field is 0.5 or 1.0
+for every call, so a filter on it removes everything. The frequency is read under the
 allele as VEP writes it, which for an indel drops the shared first base (`CA>C` is `A/-`), so
 indels keep their gnomAD frequency. A variant with no gnomAD frequency counts as frequency 0.
 A multiallelic record becomes one row per alternate allele, as `bcftools norm -m-` writes it.
 
 Both homozygous and compound heterozygous models are scored, and a gene with a single rare
 damaging heterozygote is listed as `single het only`. Two heterozygous variants that GATK
-phased on the same reads (the same PID) are labelled by their PGT: `compound het, trans` if
-they sit on different copies, `alleles in cis` if they sit on the same one, which scores like
-a single het. The two alleles of a `1/2` genotype are trans. Without phase information the
-label stays `possible compound het`.
-
-Nothing leaves the ranking silently. The triage counts every variant it does not rank, by reason,
-and names any set-aside variant at a site ClinVar lists as pathogenic. An allele just above
-`--af-max` shows up there instead of disappearing. Every variant stays in `panel_annotated.tsv`.
+phased on the same reads (its PID and PGT fields) are labelled `compound het, trans` if they
+sit on different copies, or `alleles in cis` if they sit on the same one, which scores like a
+single het. The two alleles of a `1/2` genotype are trans. Without phase information the label
+stays `possible compound het`.
 
 **A single truncating variant in a Tier 1 gene is not a negative result.** In some families with
 *BUB1B*-related disease the second allele is a non-coding variant about 44 kb upstream of the
@@ -278,12 +275,12 @@ seven Tier 1 genes:
 | loss-of-function consequences only | 58 (89%) | 785 (90%) |
 | homozygous genotypes only | 65 | 0 |
 
-37% of these alleles have no gnomAD frequency in the VEP output. In `bcftools view -i` and in
-pandas, `AF < 0.01` compares false on a missing value, so the inclusion form drops all of them
-without a warning. Established prioritisation tools do not make this error: Exomiser fails a
-variant only when a recorded frequency exceeds the cut-off, and slivar gives an allele absent
-from gnomAD the value −1. The risk is in hand-written filters. `--refresh` rebuilds the
-snapshot from the current Ensembl release. Expected output: `results/filter_check.txt`.
+In `bcftools view -i` and in pandas, `AF < 0.01` compares false on a missing value, so the
+inclusion form drops every allele with no gnomAD frequency, without a warning. Established
+prioritisation tools do not make this error: Exomiser fails a variant only when a recorded
+frequency exceeds the cut-off, and slivar gives an allele absent from gnomAD the value −1. The
+risk is in hand-written filters. `--refresh` rebuilds the snapshot from the current Ensembl
+release. Expected output: `results/filter_check.txt`.
 
 ## Adapt it
 
@@ -319,7 +316,7 @@ change does to inputs of known composition.
 - **The benchmark** (`tests/test_discriminator.py`): six contigs of known composition: clean
   diploid, a 30% mosaic trisomy, mismapping with the same depth lift as the trisomy,
   hemizygous, a 30% mosaic monosomy, and diploid at half depth. Twelve assertions. Two of them
-  fail if the test is secretly just reading depth, and one checks that lower depth alone moves
+  fail if the test is in effect reading depth, and one checks that lower depth alone moves
   the tails but not E[z²]. Expected output: `results/discriminator_validation.txt`.
 - **The sweep** (`tests/test_sweep.py`): a gain, a loss and a copy-neutral LOH at clone
   fractions of 5, 10, 15, 20, 25 and 30%, ten replicates each, at 44x. Allele counts are
