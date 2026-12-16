@@ -345,17 +345,16 @@ original hackathon submission,
 | Fig. 2 | `figures/fig2.py` | four of the six benchmark contigs |
 | Fig. 3 | `figures/fig3.py` | from `results/filter_check.txt` |
 | Table 1 | `scripts/make_panel_bed.py` (`python validate.py --panel`) | panel BED files with Ensembl IDs, assembly and date |
-| Supplementary Table 1 | `tests/test_discriminator.py` | `results/discriminator_validation.txt` |
-| Supplementary Table 2 | `tests/test_sweep.py` | `results/mosaic_sweep.txt` |
-| Supplementary Table 3 | `benchmarks/filter_check.py` | `results/filter_check.txt` |
+| Benchmark (Fig. 2, Methods) | `tests/test_discriminator.py` | `results/discriminator_validation.txt` |
+| Detection limits (the sweep) | `tests/test_sweep.py` | `results/mosaic_sweep.txt` |
+| Filter check (Fig. 3) | `benchmarks/filter_check.py` | `results/filter_check.txt` |
 | Methods, null value of E[z²] | `tests/test_edge_cases.py` | `results/edge_cases.txt` |
 | Results on the child's genome: copy number and LOH | hackathon repo `scripts/aneu.py`, `scripts/loh_scan.py` | same statistics as `scripts/` here |
-| Table 2, AVI decomposition | hackathon repo `scripts/atlas_decompose.py` | needs an AlphaGenome API key |
-| Table 2, splicing (AlphaGenome) | hackathon repo `scripts/score_bub1b_alphagenome.py`, `scripts/score_controls_alphagenome.py` | needs an AlphaGenome API key |
-| Table 2, splicing (SpliceAI) | not saved as a script | SpliceAI v1.3.1; set-up in the hackathon repo README |
-| Table 2, saturation scoring | hackathon repo `scripts/atlas_percentile.py`, `scripts/atlas_context_scan.py`, `scripts/check_context_hits.py` | needs an AlphaGenome API key |
-| Table 2, depth and heterozygosity | hackathon repo `scripts/panel_cnv_pgx.py` | per-gene depth from called sites in the VCF |
-| Table 2, codon check | public sequence, no script needed | the reference codon, read from GRCh38 through the Ensembl REST sequence endpoint |
+| Table 2, stop codon | public sequence, no script needed | the reference codon, read from GRCh38 through the Ensembl REST sequence endpoint |
+| Table 2, effect on the protein | hackathon repo `scripts/atlas_decompose.py` | needs an AlphaGenome API key |
+| Table 2, splicing | hackathon repo `scripts/score_bub1b_alphagenome.py`, `scripts/score_controls_alphagenome.py`; SpliceAI v1.3.1, not saved as a script | AlphaGenome needs an API key; SpliceAI set-up is in the hackathon repo README |
+| Table 2, local standing | hackathon repo `scripts/atlas_percentile.py`, `scripts/atlas_context_scan.py`, `scripts/check_context_hits.py` | needs an AlphaGenome API key |
+| Table 2, deletion | hackathon repo `scripts/panel_cnv_pgx.py` | per-gene depth and heterozygosity from called sites in the VCF |
 
 ## Limits
 
