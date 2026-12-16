@@ -18,15 +18,12 @@ abstract: >-
   not been clinically validated.
 license: MIT
 version: "1.2.0"
-date-released: "2026-12-13"
+date-released: "2026-12-16"
 doi: "10.5281/zenodo.25147366"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.25147366"
     description: "All versions; resolves to the latest release."
-  - type: doi
-    value: "10.5281/zenodo.25148531"
-    description: "Version 1.1.0, the release used in the preprint."
 repository-code: "https://github.com/Mat34ec/mosaic-variegated-aneuploidy-check"
 keywords:
   - mosaic variegated aneuploidy
