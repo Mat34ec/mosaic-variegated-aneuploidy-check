@@ -143,7 +143,7 @@ def vep_post(variants, rich=True, retries=4):
             if attempt == retries - 1:
                 raise
             time.sleep(2 * (attempt + 1))
-        except urllib.error.URLError:
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
             if attempt == retries - 1:
                 raise
             time.sleep(3 * (attempt + 1))

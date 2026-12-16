@@ -78,7 +78,7 @@ def lookup(server, symbol, retries=3):
             if attempt == retries - 1:
                 raise
             time.sleep(1.5 * (attempt + 1))
-        except urllib.error.URLError:
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
             if attempt == retries - 1:
                 raise
             time.sleep(1.5 * (attempt + 1))
