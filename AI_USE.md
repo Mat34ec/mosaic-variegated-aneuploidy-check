@@ -1,7 +1,7 @@
 # Use of generative AI
 
-The author used generative AI tools: Anthropic Claude (Opus 5 and Opus 5.5), Google Gemini 3.1
-Pro, and Perplexity as a search engine. They helped write and debug the code and tests and draft this documentation.
-Every number the code reports comes from running it, and `python validate.py` checks it against
-inputs whose answers are known. The author set the questions, chose the checks, reviewed the
-code and the text, and takes responsibility for them.
+Generative AI tools were used as assistants under the author's direction: Anthropic Claude
+(models Opus 5 and Opus 5.5), Google Gemini 3.1 Pro, and Perplexity as a search engine. In the
+analysis, they helped debug the code and tests. They were also used to search the literature and
+to proofread the text. Every reported number comes from running the code or from a cited source.
+The author takes full responsibility for the content.
