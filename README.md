@@ -393,7 +393,8 @@ research into this rare disease. We acknowledge their trust in making this Hacka
 Cite the preprint (DOI to be added) and, for the code, the release you used, archived at Zenodo.
 [doi:10.5281/zenodo.25147366](https://doi.org/10.5281/zenodo.25147366) cites all versions and
 resolves to the latest; each release has its own DOI on that page. The preprint used version
-1.2.0. `CITATION.cff` holds the citation.
+1.2.0, [doi:10.5281/zenodo.25302739](https://doi.org/10.5281/zenodo.25302739). `CITATION.cff`
+holds the citation.
 
 ## References
 
