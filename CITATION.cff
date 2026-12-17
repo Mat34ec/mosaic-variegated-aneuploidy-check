@@ -4,7 +4,7 @@ title: "Mosaic variegated aneuploidy check: allele-balance symmetry test and MVA
 authors:
   - family-names: Cueva
     given-names: Mateo
-    affiliation: "Independent Researcher, Milan, Italy"
+    affiliation: "University of Milan, Milan, Italy"
     orcid: "https://orcid.org/0009-0002-4444-5282"
 abstract: >-
   Two checks for a suspected case of mosaic variegated aneuploidy (MVA), run on the calls
@@ -57,7 +57,7 @@ preferred-citation:
   authors:
     - family-names: Cueva
       given-names: Mateo
-      affiliation: "Independent Researcher, Milan, Italy"
+      affiliation: "University of Milan, Milan, Italy"
       orcid: "https://orcid.org/0009-0002-4444-5282"
   journal: "bioRxiv"
   year: 2026
